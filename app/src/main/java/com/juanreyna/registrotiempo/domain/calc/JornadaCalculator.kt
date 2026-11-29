@@ -12,7 +12,12 @@ data class ResumenJornada(
     val minutosDescanso: Long,
     val abierta: Boolean,
     val enDescanso: Boolean,
-    val ultimoTipo: TipoMarcaje?
+    val ultimoTipo: TipoMarcaje?,
+    /** Minutos en servicios higiénicos: no se cuentan como trabajados (no se pagan). */
+    val minutosSSHH: Long = 0,
+    val enSSHH: Boolean = false,
+    /** Hora en que salió a SS.HH. si sigue allí. */
+    val inicioSSHHMillis: Long? = null
 ) {
     val horasEfectivas: Double get() = minutosEfectivos / 60.0
 }
@@ -40,6 +45,8 @@ object JornadaCalculator {
         var inicioDescanso: Long? = null
         var efectivosMs = 0L
         var descansoMs = 0L
+        var inicioSSHH: Long? = null
+        var sshhMs = 0L
         var abierta = false
         var enDescanso = false
 
@@ -57,10 +64,19 @@ object JornadaCalculator {
                     inicioDescanso?.let { descansoMs += t - it }
                     inicioDescanso = null; inicioTramo = t; enDescanso = false
                 }
+                TipoMarcaje.INICIO_SSHH -> {
+                    inicioTramo?.let { efectivosMs += t - it }
+                    inicioTramo = null; inicioSSHH = t
+                }
+                TipoMarcaje.FIN_SSHH -> {
+                    inicioSSHH?.let { sshhMs += t - it }
+                    inicioSSHH = null; inicioTramo = t
+                }
                 TipoMarcaje.SALIDA -> {
                     inicioTramo?.let { efectivosMs += t - it }
                     inicioDescanso?.let { descansoMs += t - it }
-                    inicioTramo = null; inicioDescanso = null
+                    inicioSSHH?.let { sshhMs += t - it }
+                    inicioTramo = null; inicioDescanso = null; inicioSSHH = null
                     abierta = false; enDescanso = false
                 }
             }
@@ -68,22 +84,27 @@ object JornadaCalculator {
         if (abierta) {
             inicioTramo?.let { efectivosMs += (ahoraMillis - it).coerceAtLeast(0) }
             inicioDescanso?.let { descansoMs += (ahoraMillis - it).coerceAtLeast(0) }
+            inicioSSHH?.let { sshhMs += (ahoraMillis - it).coerceAtLeast(0) }
         }
         return ResumenJornada(
             minutosEfectivos = efectivosMs / 60_000,
             minutosDescanso = descansoMs / 60_000,
             abierta = abierta,
             enDescanso = enDescanso,
-            ultimoTipo = ordenados.lastOrNull()?.tipo
+            ultimoTipo = ordenados.lastOrNull()?.tipo,
+            minutosSSHH = sshhMs / 60_000,
+            enSSHH = abierta && inicioSSHH != null,
+            inicioSSHHMillis = inicioSSHH.takeIf { abierta }
         )
     }
 
     /** Próximos eventos permitidos según el último marcaje del día. */
     fun siguientesPermitidos(ultimo: TipoMarcaje?): Set<TipoMarcaje> = when (ultimo) {
         null -> setOf(TipoMarcaje.INGRESO)
-        TipoMarcaje.INGRESO -> setOf(TipoMarcaje.INICIO_DESCANSO, TipoMarcaje.SALIDA)
+        TipoMarcaje.INGRESO, TipoMarcaje.FIN_DESCANSO, TipoMarcaje.FIN_SSHH ->
+            setOf(TipoMarcaje.INICIO_DESCANSO, TipoMarcaje.SALIDA, TipoMarcaje.INICIO_SSHH)
         TipoMarcaje.INICIO_DESCANSO -> setOf(TipoMarcaje.FIN_DESCANSO)
-        TipoMarcaje.FIN_DESCANSO -> setOf(TipoMarcaje.INICIO_DESCANSO, TipoMarcaje.SALIDA)
+        TipoMarcaje.INICIO_SSHH -> setOf(TipoMarcaje.FIN_SSHH)
         TipoMarcaje.SALIDA -> emptySet()
     }
 
@@ -94,6 +115,7 @@ object JornadaCalculator {
         return when {
             ultimo.tipo == TipoMarcaje.SALIDA -> EstadoColaborador.JORNADA_CERRADA
             ultimo.tipo == TipoMarcaje.INICIO_DESCANSO -> EstadoColaborador.EN_DESCANSO
+            ultimo.tipo == TipoMarcaje.INICIO_SSHH -> EstadoColaborador.EN_SSHH
             !ultimo.dentroGeocerca -> EstadoColaborador.FUERA_RANGO
             Fechas.esTardanza(ingreso?.timestampMillis, horario.entrada, horario.toleranciaMin) -> EstadoColaborador.TARDANZA
             else -> EstadoColaborador.DENTRO_AREA
@@ -131,7 +153,7 @@ object JornadaCalculator {
         val minutosExceso = if (horario.minutosDescansoProgramado > 0 && exceso > tol) exceso else 0L
 
         val fin = ordenados.lastOrNull { it.tipo == TipoMarcaje.SALIDA }?.timestampMillis
-            ?: if (resumen.abierta && !resumen.enDescanso) ahoraMillis else null
+            ?: if (resumen.abierta && !resumen.enDescanso && !resumen.enSSHH) ahoraMillis else null
         val extra = fin?.let { (rel(it) - salidaProg).toLong() } ?: 0L
         val minutosExtra = if (extra > tol) extra.coerceAtMost(resumen.minutosEfectivos) else 0L
 

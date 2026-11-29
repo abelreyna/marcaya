@@ -28,13 +28,17 @@ enum class TipoMarcaje(val etiqueta: String, val requiereRostro: Boolean) {
     INGRESO("Ingreso", true),
     INICIO_DESCANSO("Inicio Descanso", false),
     FIN_DESCANSO("Fin Descanso", true),
-    SALIDA("Salida", false)
+    SALIDA("Salida", false),
+    // Permiso a los servicios higiénicos: pausa sin pago; lo puede marcar el colaborador o el empleador
+    INICIO_SSHH("Ida a SS.HH.", false),
+    FIN_SSHH("Regreso de SS.HH.", false)
 }
 
 enum class EstadoColaborador(val etiqueta: String) {
     SIN_MARCAR("Sin marcar"),
     DENTRO_AREA("Dentro del área"),
     EN_DESCANSO("En descanso"),
+    EN_SSHH("En SS.HH."),
     FUERA_RANGO("Fuera de rango"),
     TARDANZA("Tardanza"),
     JORNADA_CERRADA("Jornada cerrada")

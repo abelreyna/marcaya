@@ -264,6 +264,32 @@ class FirestoreRepository @Inject constructor() {
         ).await()
     }
 
+    /**
+     * El empleador marca la ida o el regreso de SS.HH. de un colaborador, con la hora oficial del servidor.
+     * Las reglas solo permiten INICIO_SSHH / FIN_SSHH marcados como registradoPorAdmin.
+     */
+    suspend fun registrarSSHHPorAdmin(adminUid: String, colaborador: Usuario, tipo: TipoMarcaje) {
+        require(tipo == TipoMarcaje.INICIO_SSHH || tipo == TipoMarcaje.FIN_SSHH)
+        marcajes.document().set(
+            mapOf(
+                "colaboradorId" to colaborador.uid,
+                "colaboradorNombre" to colaborador.nombre,
+                "adminId" to colaborador.adminId,
+                "tipo" to tipo.name,
+                "timestamp" to FieldValue.serverTimestamp(),
+                "fecha" to Fechas.hoy(),
+                "mes" to Fechas.mesActual(),
+                "latitud" to 0.0,
+                "longitud" to 0.0,
+                "distanciaMetros" to 0.0,
+                "dentroGeocerca" to true,
+                "validacionFacial" to false,
+                "registradoPorAdmin" to true,
+                "registradoPor" to adminUid
+            )
+        ).await()
+    }
+
     fun observarMarcajesColaborador(uid: String, campo: String, valor: String): Flow<List<Marcaje>> = callbackFlow {
         val reg = marcajes.whereEqualTo("colaboradorId", uid).whereEqualTo(campo, valor)
             .addSnapshotListener { s, _ ->

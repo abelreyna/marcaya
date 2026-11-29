@@ -171,6 +171,8 @@ import com.juanreyna.registrotiempo.ui.components.coloresCampo
 import com.juanreyna.registrotiempo.ui.components.dinero
 import com.juanreyna.registrotiempo.ui.components.tinteEstado
 import com.juanreyna.registrotiempo.ui.theme.Ambar
+import com.juanreyna.registrotiempo.ui.theme.MoradoSSHH
+import androidx.compose.material.icons.filled.Wc
 import com.juanreyna.registrotiempo.ui.theme.AmbarTinte
 import com.juanreyna.registrotiempo.ui.theme.AzulMarino
 import com.juanreyna.registrotiempo.ui.theme.Borde
@@ -345,7 +347,11 @@ private fun PestanaPanel(vm: AdminViewModel, ui: UiAdmin) {
                     if (f.ultimo?.validacionFacial == true) Icon(Icons.Default.Verified, "Validación facial", tint = VerdeEsmeralda)
                 }
                 f.ultimo?.let { m ->
-                    val icono = if (m.tipo == TipoMarcaje.INICIO_DESCANSO) Icons.Default.Coffee else Icons.Default.Schedule
+                    val icono = when (m.tipo) {
+                        TipoMarcaje.INICIO_DESCANSO -> Icons.Default.Coffee
+                        TipoMarcaje.INICIO_SSHH, TipoMarcaje.FIN_SSHH -> Icons.Default.Wc
+                        else -> Icons.Default.Schedule
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(icono, null, tint = TextoSecundario, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
@@ -353,8 +359,17 @@ private fun PestanaPanel(vm: AdminViewModel, ui: UiAdmin) {
                     }
                 }
                 FilaDato("Horas hoy · costo", "%.2f h · %s".format(f.horasHoy, dinero(mon, f.costoHoy)))
+                if (f.minutosSSHH > 0 || f.estado == EstadoColaborador.EN_SSHH)
+                    FilaDato("SS.HH. hoy (no pagado)", "${f.minutosSSHH} min")
                 if (f.ultimo?.registradoPorAdmin == true)
-                    Text("Salida registrada por el empleador", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                    Text("${f.ultimo.tipo.etiqueta} registrada por el empleador", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                if (f.estado == EstadoColaborador.EN_SSHH)
+                    BotonPill(
+                        "Regresó de SS.HH. · ${((System.currentTimeMillis() - (f.inicioSSHHMillis ?: System.currentTimeMillis())) / 60_000).coerceAtLeast(0)} min",
+                        { vm.alternarSSHH(f) }, color = MoradoSSHH, alto = 48.dp
+                    )
+                else if (f.estado != EstadoColaborador.SIN_MARCAR && f.estado != EstadoColaborador.JORNADA_CERRADA && f.estado != EstadoColaborador.EN_DESCANSO)
+                    BotonPillContorno("Enviar a SS.HH. (pausa)", { vm.alternarSSHH(f) }, Modifier.fillMaxWidth(), color = MoradoSSHH, icono = Icons.Default.Wc)
                 if (f.estado != EstadoColaborador.SIN_MARCAR && f.estado != EstadoColaborador.JORNADA_CERRADA)
                     BotonPillContorno("Marcar hora de salida", { salidaDe = f }, Modifier.fillMaxWidth(), color = Rojo, icono = Icons.Default.Logout)
             }

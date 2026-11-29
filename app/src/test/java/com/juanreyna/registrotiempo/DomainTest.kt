@@ -51,6 +51,27 @@ class DomainTest {
         assertEquals(60L, r.minutosDescanso)
     }
 
+    @Test fun jornada_sshhNoSePaga() {
+        val base = 1_000_000_000L
+        val min = 60_000L
+        val marcajes = listOf(
+            Marcaje(tipo = TipoMarcaje.INGRESO, timestampMillis = base),
+            Marcaje(tipo = TipoMarcaje.INICIO_SSHH, timestampMillis = base + 2 * h),
+            Marcaje(tipo = TipoMarcaje.FIN_SSHH, timestampMillis = base + 2 * h + 40 * min),
+            Marcaje(tipo = TipoMarcaje.SALIDA, timestampMillis = base + 8 * h)
+        )
+        val r = JornadaCalculator.resumir(marcajes, base + 20 * h)
+        assertEquals(8 * 60L - 40, r.minutosEfectivos)
+        assertEquals(40L, r.minutosSSHH)
+        assertEquals(0L, r.minutosDescanso)
+        // Mientras sigue en SS.HH., el tiempo está en pausa
+        val enCurso = JornadaCalculator.resumir(marcajes.take(2), base + 3 * h)
+        assertTrue(enCurso.enSSHH)
+        assertEquals(120L, enCurso.minutosEfectivos)
+        assertEquals(setOf(TipoMarcaje.FIN_SSHH), JornadaCalculator.siguientesPermitidos(TipoMarcaje.INICIO_SSHH))
+        assertTrue(TipoMarcaje.INICIO_SSHH in JornadaCalculator.siguientesPermitidos(TipoMarcaje.INGRESO))
+    }
+
     @Test fun modoSimple_horasPorTarifa() {
         val b = PlanillaPeruCalculator.calcular(ConfigPago(modo = ModoPago.SIMPLE, tarifaPorHora = 12.0), listOf(8.0, 7.5))
         assertEquals(186.0, b.netoAPagar, 0.001)

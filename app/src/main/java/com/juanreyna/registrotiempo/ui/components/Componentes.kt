@@ -246,6 +246,7 @@ fun BotonPillContorno(
 fun colorEstado(e: EstadoColaborador): Color = when (e) {
     EstadoColaborador.DENTRO_AREA -> VerdeEsmeralda
     EstadoColaborador.EN_DESCANSO -> Ambar
+    EstadoColaborador.EN_SSHH -> com.juanreyna.registrotiempo.ui.theme.MoradoSSHH
     EstadoColaborador.FUERA_RANGO -> Rojo
     EstadoColaborador.TARDANZA -> Color(0xFFEF6C00)
     EstadoColaborador.JORNADA_CERRADA -> AzulMarino
@@ -256,6 +257,7 @@ fun tinteEstado(e: EstadoColaborador): Color = when (e) {
     EstadoColaborador.DENTRO_AREA -> VerdeTinte
     EstadoColaborador.FUERA_RANGO -> RojoTinte
     EstadoColaborador.EN_DESCANSO, EstadoColaborador.TARDANZA -> AmbarTinte
+    EstadoColaborador.EN_SSHH -> Color(0xFFF1ECFA)
     else -> Color.White
 }
 

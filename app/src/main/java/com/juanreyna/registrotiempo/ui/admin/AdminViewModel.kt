@@ -23,6 +23,7 @@ import com.juanreyna.registrotiempo.domain.model.ConfigPago
 import com.juanreyna.registrotiempo.domain.model.Descuento
 import com.juanreyna.registrotiempo.domain.model.Empresa
 import com.juanreyna.registrotiempo.domain.model.EstadoColaborador
+import com.juanreyna.registrotiempo.domain.model.TipoMarcaje
 import com.juanreyna.registrotiempo.domain.model.EstadoJustificacion
 import com.juanreyna.registrotiempo.domain.model.Geocerca
 import com.juanreyna.registrotiempo.domain.model.Justificacion
@@ -50,7 +51,9 @@ data class FilaMonitoreo(
     val estado: EstadoColaborador,
     val ultimo: Marcaje?,
     val horasHoy: Double,
-    val costoHoy: Double
+    val costoHoy: Double,
+    val minutosSSHH: Long = 0,
+    val inicioSSHHMillis: Long? = null
 )
 
 data class UiAdmin(
@@ -97,7 +100,8 @@ class AdminViewModel @Inject constructor(
             val dia = ResumenMensual.diaDe(Fechas.hoy(), ms, ahora, u.horario)
             val horas = dia.minutosEfectivos / 60.0
             val costoHoy = PlanillaPeruCalculator.costoDiario(u.configPago, dia.horas, ParametrosLegales.delMes(Fechas.mesActual()))
-            FilaMonitoreo(u, JornadaCalculator.estado(ms, u.horario.deFecha(Fechas.hoy())), ms.lastOrNull(), horas, costoHoy)
+            val r = JornadaCalculator.resumir(ms, ahora)
+            FilaMonitoreo(u, JornadaCalculator.estado(ms, u.horario.deFecha(Fechas.hoy())), ms.lastOrNull(), horas, costoHoy, r.minutosSSHH, r.inicioSSHHMillis)
         })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiAdmin())
 
@@ -206,6 +210,16 @@ class AdminViewModel @Inject constructor(
         ui.value.colaboradores.forEach { u ->
             repo.actualizarColaborador(u.uid, u.configPago.copy(modo = modo), u.horario, u.activo)
         }
+    }
+
+    /** Ida o regreso de SS.HH. del colaborador (botón único que alterna), con la hora del servidor. */
+    fun alternarSSHH(f: FilaMonitoreo) {
+        val tipo = if (f.estado == EstadoColaborador.EN_SSHH) TipoMarcaje.FIN_SSHH else TipoMarcaje.INICIO_SSHH
+        if (tipo !in JornadaCalculator.siguientesPermitidos(f.ultimo?.tipo)) {
+            mensaje.value = "${f.usuario.nombre} debe estar trabajando (no en descanso) para ir a SS.HH."; return
+        }
+        val texto = if (tipo == TipoMarcaje.INICIO_SSHH) "salió a SS.HH.: su tiempo está en pausa" else "regresó de SS.HH.: su tiempo vuelve a correr"
+        ejecutar("${f.usuario.nombre} $texto") { repo.registrarSSHHPorAdmin(adminId, f.usuario, tipo) }
     }
 
     /** Registra la salida de un colaborador con la hora elegida por el empleador (jornada de hoy). */

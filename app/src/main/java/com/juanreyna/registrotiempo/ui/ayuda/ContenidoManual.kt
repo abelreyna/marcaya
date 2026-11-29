@@ -118,7 +118,8 @@ object ContenidoManual {
                     "Los contadores muestran cuántos están activos, en descanso, fuera de rango y con falta.",
                     "«Actividad en Vivo» lista a cada trabajador con su estado, última marca, distancia y horas del día.",
                     "La barra inferior muestra el costo estimado de hoy y las horas totales del equipo.",
-                    "Si alguien olvidó marcar su salida, toca «Marcar hora de salida» en su tarjeta y elige la hora real."
+                    "Si alguien olvidó marcar su salida, toca «Marcar hora de salida» en su tarjeta y elige la hora real.",
+                    "Si un colaborador va a los servicios higiénicos, toca «Enviar a SS.HH. (pausa)» en su tarjeta: su tiempo deja de correr y no se paga. Cuando regrese toca «Regresó de SS.HH.»."
                 ),
                 listOf("La salida que registras queda marcada como «registrada por el empleador» para transparencia.")),
             Tema("Notificaciones", Icons.Default.Notifications,
@@ -291,6 +292,7 @@ object ContenidoManual {
                     "Al llegar toca «Ingreso» y verifica tu rostro.",
                     "Al salir a refrigerio toca «Inicio Descanso».",
                     "Al volver toca «Fin Descanso» y verifica tu rostro.",
+                    "Si vas a los servicios higiénicos toca «Ir a SS.HH. (pausa)»: tu tiempo se detiene y no se paga. Al regresar toca «Regresé de SS.HH.» para que vuelva a correr.",
                     "Al terminar toca «Salida»: se cierra tu jornada y se calcula tu pago."
                 ),
                 listOf(

@@ -20,6 +20,7 @@ val AzulDescanso = Color(0xFF2F5597)    // botón Inicio Descanso
 val Rojo = Color(0xFFD64541)            // Salida / fuera de rango
 val RojoTinte = Color(0xFFFCE8E6)
 val Ambar = Color(0xFFE0A100)
+val MoradoSSHH = Color(0xFF6A4FB3)
 val AmbarTinte = Color(0xFFFFF3D6)
 val FondoClaro = Color(0xFFF3F6FA)
 val Borde = Color(0xFFD5DCE5)

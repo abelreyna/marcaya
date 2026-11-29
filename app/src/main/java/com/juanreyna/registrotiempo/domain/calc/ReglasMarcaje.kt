@@ -50,6 +50,9 @@ object ReglasMarcaje {
                 }
             }
 
+            // Las idas a SS.HH. no se comparan con el horario: solo se descuentan del tiempo pagado
+            TipoMarcaje.INICIO_SSHH, TipoMarcaje.FIN_SSHH -> null
+
             TipoMarcaje.SALIDA -> {
                 val d = dif(h.salida)
                 when {

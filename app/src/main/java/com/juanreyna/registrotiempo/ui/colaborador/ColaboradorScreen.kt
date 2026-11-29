@@ -103,6 +103,8 @@ import com.juanreyna.registrotiempo.ui.components.TituloSeccion
 import com.juanreyna.registrotiempo.ui.components.coloresCampo
 import com.juanreyna.registrotiempo.ui.components.dinero
 import com.juanreyna.registrotiempo.ui.theme.Ambar
+import com.juanreyna.registrotiempo.ui.theme.MoradoSSHH
+import androidx.compose.material.icons.filled.Wc
 import com.juanreyna.registrotiempo.ui.theme.AzulDescanso
 import com.juanreyna.registrotiempo.ui.theme.AzulMarino
 import com.juanreyna.registrotiempo.ui.theme.Borde
@@ -293,6 +295,24 @@ private fun PestanaMarcaje(vm: ColaboradorViewModel, ui: UiColaborador, bloquead
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BotonPillContorno("Inicio Descanso", { pedir(TipoMarcaje.INICIO_DESCANSO) }, Modifier.weight(1f), color = AzulDescanso, enabled = activo(TipoMarcaje.INICIO_DESCANSO))
             BotonPillContorno("Fin Descanso", { pedir(TipoMarcaje.FIN_DESCANSO) }, Modifier.weight(1f), color = AzulDescanso, enabled = activo(TipoMarcaje.FIN_DESCANSO))
+        }
+        // Permiso a SS.HH.: pausa el tiempo pagado; el mismo botón marca el regreso
+        if (resumenHoy.enSSHH) {
+            val min = ((ui.ahora - (resumenHoy.inicioSSHHMillis ?: ui.ahora)) / 60_000).coerceAtLeast(0)
+            BotonPill(
+                "Regresé de SS.HH. · %d min".format(min), { pedir(TipoMarcaje.FIN_SSHH) },
+                color = MoradoSSHH, enabled = activo(TipoMarcaje.FIN_SSHH), alto = 52.dp
+            )
+            Text(
+                "Tu tiempo está en pausa desde las ${Fechas.horaCorta(resumenHoy.inicioSSHHMillis)}. Toca el botón al regresar para que vuelva a correr.",
+                color = MoradoSSHH, style = MaterialTheme.typography.bodySmall
+            )
+        } else {
+            BotonPillContorno(
+                "Ir a SS.HH. (pausa)", { pedir(TipoMarcaje.INICIO_SSHH) }, Modifier.fillMaxWidth(), color = MoradoSSHH,
+                enabled = activo(TipoMarcaje.INICIO_SSHH), icono = Icons.Default.Wc,
+                extra = if (resumenHoy.minutosSSHH > 0) "${resumenHoy.minutosSSHH} min hoy" else null
+            )
         }
         BotonPillContorno(
             "Salida", { pedir(TipoMarcaje.SALIDA) }, Modifier.fillMaxWidth(), color = Rojo, enabled = activo(TipoMarcaje.SALIDA),
