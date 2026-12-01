@@ -83,7 +83,7 @@ class FirestoreRepository @Inject constructor() {
      * [horario] es el horario predeterminado de su equipo: se guarda en la empresa y en el código,
      * para asignarlo a cada colaborador que se registre con ese código.
      */
-    suspend fun registrarAdministrador(uid: String, correo: String, nombre: String, nombreComercial: String, horario: Horario): String {
+    suspend fun registrarAdministrador(uid: String, correo: String, nombre: String, nombreComercial: String, horario: Horario, sshhHabilitado: Boolean): String {
         usuarios.document(uid).set(
             mapOf(
                 "rol" to Rol.ADMINISTRADOR.name, "adminId" to uid, "nombre" to nombre,
@@ -100,7 +100,8 @@ class FirestoreRepository @Inject constructor() {
                 "moneda" to "PEN",
                 "modoPagoGlobal" to ModoPago.SIMPLE.name,
                 "geocerca" to Geocerca().aMapa(),
-                "horarioPredeterminado" to horario.aMapa()
+                "horarioPredeterminado" to horario.aMapa(),
+                "sshhHabilitado" to sshhHabilitado
             )
         ).await()
         return codigo
@@ -202,6 +203,11 @@ class FirestoreRepository @Inject constructor() {
     suspend fun guardarDatosEmpleador(adminId: String, ruc: String, razonSocial: String) {
         require(ruc.matches(Regex("(10|15|16|17|20)[0-9]{9}"))) { "El RUC debe tener 11 dígitos y empezar con 10, 15, 16, 17 o 20" }
         empresas.document(adminId).update(mapOf("ruc" to ruc, "razonSocial" to razonSocial.trim())).await()
+    }
+
+    /** Activa o desactiva el botón de SS.HH. (pausa sin pago) para todo el equipo. */
+    suspend fun guardarSSHHHabilitado(adminId: String, habilitado: Boolean) {
+        empresas.document(adminId).update("sshhHabilitado", habilitado).await()
     }
 
     suspend fun guardarModoGlobal(adminId: String, modo: ModoPago, moneda: String) {

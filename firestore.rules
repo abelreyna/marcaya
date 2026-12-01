@@ -164,6 +164,9 @@ service cloud.firestore {
         && request.resource.data.get('registradoPorAdmin', false) == false
         && (request.resource.data.validacionFacial == true
             || request.resource.data.tipo in ['INICIO_DESCANSO', 'SALIDA', 'INICIO_SSHH', 'FIN_SSHH'])
+        // Ida a SS.HH. solo si el administrador activó esa opción en su empresa
+        && (request.resource.data.tipo != 'INICIO_SSHH'
+            || get(/databases/$(database)/documents/empresas/$(request.resource.data.adminId)).data.get('sshhHabilitado', false) == true)
         // Rate limiting: el mismo lote debe actualizar ultimoMarcaje y han pasado ≥ 60 s del anterior
         && getAfter(userPath()).data.ultimoMarcaje == request.time
         && (!('ultimoMarcaje' in getUserData())
@@ -183,6 +186,8 @@ service cloud.firestore {
       // Ida / regreso de SS.HH. marcado por el empleador, con la hora oficial del servidor.
       allow create: if isAdminOfCompany(request.resource.data.adminId)
         && request.resource.data.tipo in ['INICIO_SSHH', 'FIN_SSHH']
+        && (request.resource.data.tipo == 'FIN_SSHH'
+            || get(/databases/$(database)/documents/empresas/$(request.resource.data.adminId)).data.get('sshhHabilitado', false) == true)
         && request.resource.data.registradoPorAdmin == true
         && request.resource.data.registradoPor == request.auth.uid
         && request.resource.data.validacionFacial == false

@@ -213,7 +213,9 @@ data class Empresa(
     val ruc: String = "",
     val razonSocial: String = "",
     /** Horario que se asigna automáticamente a cada colaborador que se registra con el código (null = no definido). */
-    val horarioPredeterminado: Horario? = null
+    val horarioPredeterminado: Horario? = null,
+    /** Permiso a SS.HH. (pausa sin pago): solo aparece si el administrador lo activa. */
+    val sshhHabilitado: Boolean = false
 )
 
 data class Marcaje(

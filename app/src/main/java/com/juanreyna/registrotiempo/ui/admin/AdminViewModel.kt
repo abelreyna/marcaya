@@ -204,6 +204,11 @@ class AdminViewModel @Inject constructor(
             repo.aplicarHorario(uids, horario)
         }
 
+    fun cambiarSSHH(habilitado: Boolean) =
+        ejecutar(if (habilitado) "Permiso a SS.HH. activado para el equipo" else "Permiso a SS.HH. desactivado") {
+            repo.guardarSSHHHabilitado(adminId, habilitado)
+        }
+
     /** Aplica la modalidad de pago global a todo el equipo conservando tarifas individuales. */
     fun aplicarModoGlobal(modo: ModoPago, moneda: String) = ejecutar("Modalidad aplicada a todo el equipo") {
         repo.guardarModoGlobal(adminId, modo, moneda)
@@ -214,6 +219,10 @@ class AdminViewModel @Inject constructor(
 
     /** Ida o regreso de SS.HH. del colaborador (botón único que alterna), con la hora del servidor. */
     fun alternarSSHH(f: FilaMonitoreo) {
+        // Si se desactivó con alguien en SS.HH., aún se permite marcar su regreso
+        if (ui.value.empresa?.sshhHabilitado != true && f.estado != EstadoColaborador.EN_SSHH) {
+            mensaje.value = "Activa el permiso a SS.HH. en la pestaña Equipo"; return
+        }
         val tipo = if (f.estado == EstadoColaborador.EN_SSHH) TipoMarcaje.FIN_SSHH else TipoMarcaje.INICIO_SSHH
         if (tipo !in JornadaCalculator.siguientesPermitidos(f.ultimo?.tipo)) {
             mensaje.value = "${f.usuario.nombre} debe estar trabajando (no en descanso) para ir a SS.HH."; return

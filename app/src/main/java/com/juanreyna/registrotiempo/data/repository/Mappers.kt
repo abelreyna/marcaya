@@ -137,6 +137,7 @@ fun DocumentSnapshot.aEmpresa(): Empresa {
         ruc = s("ruc"),
         razonSocial = s("razonSocial"),
         horarioPredeterminado = get("horarioPredeterminado")?.let { horarioDeMapa(it) },
+        sshhHabilitado = getBoolean("sshhHabilitado") ?: false,
         geocerca = if (g == null) Geocerca() else Geocerca(
             nombre = g["nombre"] as? String ?: "Sede principal",
             latitud = (g["latitud"] as? Number)?.toDouble() ?: 0.0,

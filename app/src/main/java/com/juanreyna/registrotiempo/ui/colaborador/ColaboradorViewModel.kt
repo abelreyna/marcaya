@@ -149,6 +149,7 @@ class ColaboradorViewModel @Inject constructor(
         val u = ui.value.usuario ?: return@launch
         val e = ui.value.empresa ?: return@launch
         if (bloqueadoPorVip) { mensaje.value = "Periodo gratuito finalizado: activa el plan VIP para registrar nuevos marcajes."; return@launch }
+        if (tipo == TipoMarcaje.INICIO_SSHH && !e.sshhHabilitado) { mensaje.value = "Tu empleador no tiene activado el permiso a SS.HH."; return@launch }
         if (tipo !in siguientesPermitidos()) { mensaje.value = "Marcaje no permitido en este momento"; return@launch }
         if (tipo.requiereRostro && !validacionFacial) { mensaje.value = "Se requiere verificación facial"; return@launch }
         if (tipo == TipoMarcaje.INGRESO && !u.horario.trabajaEl(Fechas.diaSemanaIso(Fechas.hoy()))) {

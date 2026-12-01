@@ -307,7 +307,7 @@ private fun PestanaMarcaje(vm: ColaboradorViewModel, ui: UiColaborador, bloquead
                 "Tu tiempo está en pausa desde las ${Fechas.horaCorta(resumenHoy.inicioSSHHMillis)}. Toca el botón al regresar para que vuelva a correr.",
                 color = MoradoSSHH, style = MaterialTheme.typography.bodySmall
             )
-        } else {
+        } else if (empresa.sshhHabilitado) {
             BotonPillContorno(
                 "Ir a SS.HH. (pausa)", { pedir(TipoMarcaje.INICIO_SSHH) }, Modifier.fillMaxWidth(), color = MoradoSSHH,
                 enabled = activo(TipoMarcaje.INICIO_SSHH), icono = Icons.Default.Wc,

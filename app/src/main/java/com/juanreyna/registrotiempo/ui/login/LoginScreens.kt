@@ -11,6 +11,8 @@ import com.juanreyna.registrotiempo.domain.model.TipoDocumento
 import android.app.Activity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -194,7 +196,7 @@ fun RegistroScreen(
     estado: EstadoSesion,
     nombreInicial: String,
     alVolver: () -> Unit,
-    alRegistrarAdmin: (String, String, Horario) -> Unit,
+    alRegistrarAdmin: (String, String, Horario, Boolean) -> Unit,
     alRegistrarColaborador: (String, TipoDocumento, String, String, String) -> Unit
 ) {
     var esAdmin by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -206,6 +208,7 @@ fun RegistroScreen(
     var codigo by rememberSaveable { mutableStateOf("") }
     var horario by remember { mutableStateOf(Horario()) }
     var tolerancia by rememberSaveable { mutableStateOf(Horario().toleranciaMin.toString()) }
+    var sshh by rememberSaveable { mutableStateOf(false) }
 
     MarcoPantalla("Crear Cuenta", subtitulo = "Selección de rol y datos", alVolver = alVolver) {
         Column(
@@ -227,8 +230,25 @@ fun RegistroScreen(
                         )
                         CamposHorario(horario, tolerancia, { horario = it }, { tolerancia = it })
                     }
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White)
+                            .border(1.dp, Color(0xFFD5DCE5), RoundedCornerShape(14.dp)).clickable { sshh = !sshh }.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.Checkbox(
+                            checked = sshh, onCheckedChange = { sshh = it },
+                            colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = Teal)
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text("¿Desea activar el permiso a SS.HH. para sus colaboradores?", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Aparece un botón para marcar la ida y el regreso de los servicios higiénicos. Ese tiempo queda en pausa y no se paga. Puedes cambiarlo luego en la pestaña Equipo.",
+                                style = MaterialTheme.typography.bodySmall, color = TextoSecundario
+                            )
+                        }
+                    }
                     Text("Se generará tu Código de Administrador (ej. ADM-8392-X). Plan inicial: FREE.", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
-                    BotonPill("Crear Cuenta", { alRegistrarAdmin(nombre.trim(), empresa.trim(), horario.copy(toleranciaMin = tolerancia.toInt())) },
+                    BotonPill("Crear Cuenta", { alRegistrarAdmin(nombre.trim(), empresa.trim(), horario.copy(toleranciaMin = tolerancia.toInt()), sshh) },
                         enabled = !estado.procesando && nombre.isNotBlank() && empresa.isNotBlank() && horario.jornadasValidas() && toleranciaValida(tolerancia))
                 }
                 false -> {

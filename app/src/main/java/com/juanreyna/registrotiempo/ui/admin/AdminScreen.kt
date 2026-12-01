@@ -368,7 +368,7 @@ private fun PestanaPanel(vm: AdminViewModel, ui: UiAdmin) {
                         "Regresó de SS.HH. · ${((System.currentTimeMillis() - (f.inicioSSHHMillis ?: System.currentTimeMillis())) / 60_000).coerceAtLeast(0)} min",
                         { vm.alternarSSHH(f) }, color = MoradoSSHH, alto = 48.dp
                     )
-                else if (f.estado != EstadoColaborador.SIN_MARCAR && f.estado != EstadoColaborador.JORNADA_CERRADA && f.estado != EstadoColaborador.EN_DESCANSO)
+                else if (e.sshhHabilitado && f.estado != EstadoColaborador.SIN_MARCAR && f.estado != EstadoColaborador.JORNADA_CERRADA && f.estado != EstadoColaborador.EN_DESCANSO)
                     BotonPillContorno("Enviar a SS.HH. (pausa)", { vm.alternarSSHH(f) }, Modifier.fillMaxWidth(), color = MoradoSSHH, icono = Icons.Default.Wc)
                 if (f.estado != EstadoColaborador.SIN_MARCAR && f.estado != EstadoColaborador.JORNADA_CERRADA)
                     BotonPillContorno("Marcar hora de salida", { salidaDe = f }, Modifier.fillMaxWidth(), color = Rojo, icono = Icons.Default.Logout)
@@ -441,6 +441,23 @@ private fun PestanaEquipo(vm: AdminViewModel, ui: UiAdmin) {
                     Moneda.entries.forEach { m -> ChipFiltro("${m.name} ${m.simbolo}", moneda == m) { moneda = m } }
                 }
                 BotonPill("Aplicar a todo el equipo", { vm.aplicarModoGlobal(modoGlobal, moneda.name) }, alto = 46.dp)
+            }
+        }
+        item {
+            Seccion("Permiso a SS.HH.", borde = Borde) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (e.sshhHabilitado) "Activado" else "Desactivado", fontWeight = FontWeight.SemiBold, color = if (e.sshhHabilitado) MoradoSSHH else TextoSecundario)
+                        Text(
+                            "Botón para marcar la ida y el regreso de los servicios higiénicos. Ese tiempo queda en pausa y no se paga.",
+                            style = MaterialTheme.typography.bodySmall, color = TextoSecundario
+                        )
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = e.sshhHabilitado, onCheckedChange = { vm.cambiarSSHH(it) },
+                        colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = MoradoSSHH, checkedThumbColor = Color.White)
+                    )
+                }
             }
         }
         item {
