@@ -139,6 +139,7 @@ app/src/main/java/com/juanreyna/registrotiempo/
 firestore.rules        # reglas de seguridad de Firestore
 docs/screenshots/      # capturas de la app
 docs/eliminar-cuenta.html  # página pública para solicitar la eliminación de la cuenta (Google Play)
+docs/terminos.html        # términos del servicio (enlazados en la ficha de Google Play)
 ```
 
 ## Puesta en marcha
