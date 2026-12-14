@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.colaborador
 
+import com.juanreyna.registrotiempo.util.tr
+
 import com.juanreyna.registrotiempo.domain.calc.ReglasMarcaje
 import kotlinx.coroutines.flow.map
 import com.juanreyna.registrotiempo.util.AvisosIncidencias
@@ -13,6 +15,7 @@ import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.juanreyna.registrotiempo.data.repository.EstadoHuella
 import com.juanreyna.registrotiempo.data.repository.FirestoreRepository
 import com.juanreyna.registrotiempo.domain.calc.JornadaCalculator
 import com.juanreyna.registrotiempo.domain.calc.ResumenColaborador
@@ -34,6 +37,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -42,6 +46,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/** Contador de lo que el empleador le debe desde su último pago (Premium). */
+data class PorCobrar(
+    val liq: com.juanreyna.registrotiempo.domain.calc.Liquidacion,
+    val vence: com.juanreyna.registrotiempo.domain.calc.Vencimiento,
+    val ultimo: com.juanreyna.registrotiempo.domain.model.Pago?,
+    val frecuencia: String
+)
 
 data class UiColaborador(
     val usuario: Usuario? = null,
@@ -110,10 +122,10 @@ class ColaboradorViewModel @Inject constructor(
         viewModelScope.launch {
             combine(usuario.filterNotNull(), empresa, descuentos) { u, e, ds -> Triple(u, e, ds.filter { it.adminId == u.adminId }) }.collect { (_, e, ds) ->
                 val mon = e?.moneda?.simbolo ?: "S/"
-                AvisosIncidencias.notificarNuevos(context, "desc_$uid", ds.map { d ->
+                AvisosIncidencias.notificarNuevos(context, "desc_${uid}", ds.map { d ->
                     AvisosIncidencias.Aviso(
-                        "desc|${d.id}", "Descuento aplicado: ${d.concepto}",
-                        "−$mon ${"%,.2f".format(d.monto)} el ${Fechas.fechaCorta(d.fecha)} · ${d.motivo}"
+                        "desc|${d.id}", tr("Descuento aplicado: {0}", d.concepto),
+                        tr("−{0} {1} el {2} · {3}", mon, "%,.2f".format(d.monto), Fechas.fechaCorta(d.fecha), d.motivo)
                     )
                 }, registrarSiVacio = true)
             }
@@ -123,14 +135,84 @@ class ColaboradorViewModel @Inject constructor(
             incidencias.collect { lista ->
                 AvisosIncidencias.notificarNuevos(context, uid, lista.mapNotNull { i ->
                     when (i.estado) {
-                        EstadoIncidencia.POR_JUSTIFICAR -> AvisosIncidencias.Aviso(i.clave, "Incidencia: ${i.titulo}", "${i.fecha} · ${i.detalle}. Envía tu justificación.")
-                        EstadoIncidencia.JUSTIFICADA -> AvisosIncidencias.Aviso(i.clave + "|OK", "Justificación aprobada", "${i.tipo.etiqueta} del ${i.fecha}")
-                        EstadoIncidencia.NO_AUTORIZADA -> AvisosIncidencias.Aviso(i.clave + "|NO", i.titulo, "Tu justificación del ${i.fecha} no fue autorizada")
+                        EstadoIncidencia.POR_JUSTIFICAR -> AvisosIncidencias.Aviso(i.clave, tr("Incidencia: {0}", i.titulo), tr("{0} · {1}. Envía tu justificación.", i.fecha, i.detalle))
+                        EstadoIncidencia.JUSTIFICADA -> AvisosIncidencias.Aviso(i.clave + "|OK", tr("Justificación aprobada"), "${i.tipo.etiqueta} del ${i.fecha}")
+                        EstadoIncidencia.NO_AUTORIZADA -> AvisosIncidencias.Aviso(i.clave + "|NO", i.titulo, tr("Tu justificación del {0} no fue autorizada", i.fecha))
                         EstadoIncidencia.EN_REVISION -> null
                     }
                 })
             }
         }
+    }
+
+    // ---------- Pagos (Premium) ----------
+    /** Pagos que le registró su empleador actual, del más reciente al más antiguo. */
+    val pagos: StateFlow<List<com.juanreyna.registrotiempo.domain.model.Pago>> =
+        combine(usuario.filterNotNull(), repo.observarPagos("colaboradorId", uid)) { u, ps -> ps.filter { it.adminId == u.adminId } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val marcajesPendientes = combine(usuario.filterNotNull(), pagos) { u, ps ->
+        com.juanreyna.registrotiempo.domain.calc.CierrePago.mesesPara(com.juanreyna.registrotiempo.domain.calc.CierrePago.inicioPendiente(u, ps))
+    }.distinctUntilChanged().flatMapLatest { repo.observarMarcajesMeses("colaboradorId", uid, it) }
+
+    /** Por cobrar desde el último pago: vuelve a cero cada vez que el empleador registra un pago. */
+    val porCobrar: StateFlow<PorCobrar?> = combine(usuario.filterNotNull(), empresa.filterNotNull(), pagos, descuentos, marcajesPendientes) { u, e, ps, ds, ms ->
+        listOf(u, e, ps, ds, ms)
+    }.combine(reloj) { d, ahora ->
+        @Suppress("UNCHECKED_CAST") val u = d[0] as Usuario
+        val e = d[1] as Empresa
+        @Suppress("UNCHECKED_CAST") val ps = d[2] as List<com.juanreyna.registrotiempo.domain.model.Pago>
+        @Suppress("UNCHECKED_CAST") val ds = d[3] as List<Descuento>
+        @Suppress("UNCHECKED_CAST") val ms = d[4] as List<Marcaje>
+        val hoy = Fechas.hoy()
+        val desde = com.juanreyna.registrotiempo.domain.calc.CierrePago.inicioPendiente(u, ps, hoy)
+        PorCobrar(
+            liq = com.juanreyna.registrotiempo.domain.calc.CierrePago.liquidar(u, ms, ds, desde, hoy, ahora),
+            vence = com.juanreyna.registrotiempo.domain.calc.CierrePago.vencimiento(e.frecuenciaPago, e.diaPago, desde, hoy),
+            ultimo = ps.maxByOrNull { it.hasta },
+            frecuencia = com.juanreyna.registrotiempo.domain.calc.CierrePago.textoFrecuencia(e.frecuenciaPago, e.diaPago)
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Confirma que recibió el pago, u observa el pago explicando qué pasó. */
+    fun responderPago(p: com.juanreyna.registrotiempo.domain.model.Pago, recibido: Boolean, observacion: String = "") = viewModelScope.launch {
+        runCatching { repo.responderPago(p.id, recibido, observacion) }
+            .onSuccess { mensaje.value = if (recibido) tr("¡Gracias! Confirmaste que recibiste tu pago") else tr("Tu observación se envió a tu empleador") }
+            .onFailure { mensaje.value = tr("No se pudo enviar: {0}", it.message) }
+    }
+
+    fun compartirConstancia(p: com.juanreyna.registrotiempo.domain.model.Pago) = viewModelScope.launch {
+        val e = ui.value.empresa ?: return@launch
+        runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.juanreyna.registrotiempo.util.ReportExporter.constanciaPagoPdf(context, e, p) } }
+            .onSuccess { com.juanreyna.registrotiempo.util.ReportExporter.compartir(context, it, "application/pdf") }
+            .onFailure { mensaje.value = tr("No se pudo generar la constancia: {0}", it.message) }
+    }
+
+    init {
+        // Notificación del sistema por cada pago que registra el empleador
+        viewModelScope.launch {
+            pagos.collect { ps ->
+                val mon = ui.value.empresa?.moneda?.simbolo ?: "S/"
+                AvisosIncidencias.notificarNuevos(context, "pagos_${uid}", ps.map { p ->
+                    AvisosIncidencias.Aviso(
+                        "pago|${p.id}", tr("Tu empleador registró un pago"),
+                        tr("{0} {1} ({2}) por lo trabajado del {3} al {4}. Confírmalo en la app.", mon, "%,.2f".format(p.monto), p.metodo.etiqueta, Fechas.fechaCorta(p.desde), Fechas.fechaCorta(p.hasta))
+                    )
+                }, registrarSiVacio = true)
+            }
+        }
+    }
+
+    /** Huella facial del colaborador: con ella se confirma su identidad antes de la prueba de vida. */
+    val huella: StateFlow<EstadoHuella> = repo.observarHuella(uid).stateIn(viewModelScope, SharingStarted.Eagerly, EstadoHuella.Cargando)
+
+    /** Primer marcaje con rostro: guarda la huella (con consentimiento) y luego registra el marcaje. */
+    fun registrarHuellaYMarcar(vector: FloatArray, tipo: TipoMarcaje, bloqueadoPorVip: Boolean) = viewModelScope.launch {
+        procesando.value = true
+        val ok = runCatching { repo.registrarHuella(uid, vector) }
+        procesando.value = false
+        ok.onSuccess { marcar(tipo, validacionFacial = true, bloqueadoPorVip = bloqueadoPorVip) }
+            .onFailure { mensaje.value = tr("No se pudo registrar tu rostro: {0}", it.message) }
     }
 
     fun siguientesPermitidos(): Set<TipoMarcaje> =
@@ -148,41 +230,41 @@ class ColaboradorViewModel @Inject constructor(
     fun marcar(tipo: TipoMarcaje, validacionFacial: Boolean, bloqueadoPorVip: Boolean) = viewModelScope.launch {
         val u = ui.value.usuario ?: return@launch
         val e = ui.value.empresa ?: return@launch
-        if (bloqueadoPorVip) { mensaje.value = "Periodo gratuito finalizado: activa el plan VIP para registrar nuevos marcajes."; return@launch }
-        if (tipo == TipoMarcaje.INICIO_SSHH && !e.sshhHabilitado) { mensaje.value = "Tu empleador no tiene activado el permiso a SS.HH."; return@launch }
-        if (tipo !in siguientesPermitidos()) { mensaje.value = "Marcaje no permitido en este momento"; return@launch }
-        if (tipo.requiereRostro && !validacionFacial) { mensaje.value = "Se requiere verificación facial"; return@launch }
+        if (bloqueadoPorVip) { mensaje.value = tr("Periodo gratuito finalizado: activa el plan Premium para registrar nuevos marcajes."); return@launch }
+        if (tipo == TipoMarcaje.INICIO_SSHH && !e.sshhHabilitado) { mensaje.value = tr("Tu empleador no tiene activado el permiso a SS.HH."); return@launch }
+        if (tipo !in siguientesPermitidos()) { mensaje.value = tr("Marcaje no permitido en este momento"); return@launch }
+        if (tipo.requiereRostro && !validacionFacial) { mensaje.value = tr("Se requiere verificación facial"); return@launch }
         if (tipo == TipoMarcaje.INGRESO && !u.horario.trabajaEl(Fechas.diaSemanaIso(Fechas.hoy()))) {
-            mensaje.value = "Hoy no es día laborable en tu horario. Pide a tu administrador que habilite este día."; return@launch
+            mensaje.value = tr("Hoy no es día laborable en tu horario. Pide a tu administrador que habilite este día."); return@launch
         }
         val ultimo = ui.value.marcajesHoy.mapNotNull { it.timestampMillis }.maxOrNull()
         if (ultimo != null && System.currentTimeMillis() - ultimo < 60_000) {
-            mensaje.value = "Espera al menos 60 segundos entre marcajes"; return@launch
+            mensaje.value = tr("Espera al menos 60 segundos entre marcajes"); return@launch
         }
         procesando.value = true
         try {
             when (val r = ubicacion.validar(e.geocerca).also { ultimaUbicacion.value = it }) {
                 ResultadoUbicacion.GpsFalso -> {
-                    mensaje.value = "Ubicación simulada detectada. Marcaje bloqueado y notificado al Administrador."
-                    runCatching { repo.registrarAlerta(u, "GPS_FALSO", "Intento de marcaje ${tipo.etiqueta} con ubicación simulada") }
+                    mensaje.value = tr("Ubicación simulada detectada. Marcaje bloqueado y notificado al Administrador.")
+                    runCatching { repo.registrarAlerta(u, "GPS_FALSO", tr("Intento de marcaje {0} con ubicación simulada", tipo.etiqueta)) }
                 }
-                ResultadoUbicacion.SinSenal -> mensaje.value = "No se pudo obtener tu ubicación. Activa el GPS e inténtalo de nuevo."
+                ResultadoUbicacion.SinSenal -> mensaje.value = tr("No se pudo obtener tu ubicación. Activa el GPS e inténtalo de nuevo.")
                 is ResultadoUbicacion.Valida -> {
                     repo.registrarMarcaje(u, tipo, r.latitud, r.longitud, r.distanciaMetros, r.dentro, validacionFacial && tipo.requiereRostro)
                     if (!r.dentro) runCatching {
-                        repo.registrarAlerta(u, "FUERA_RANGO", "${tipo.etiqueta} a ${r.distanciaMetros.toInt()} m del centro de ${e.geocerca.nombre}")
+                        repo.registrarAlerta(u, "FUERA_RANGO", tr("{0} a {1} m del centro de {2}", tipo.etiqueta, r.distanciaMetros.toInt(), e.geocerca.nombre))
                     }
                     val incidencia = incidenciaAlMarcar(u, tipo)
                     incidencia?.let { (t, det) -> runCatching { repo.registrarAlerta(u, t.name, det) } }
                     mensaje.value = "${tipo.etiqueta} registrado" + when {
-                        incidencia != null -> " · ${incidencia.first.etiqueta}: justifícala en la pestaña Justificar"
-                        !r.dentro -> " (fuera de la geocerca: envía una justificación)"
+                        incidencia != null -> tr(" · {0}: justifícala en la pestaña Justificar", incidencia.first.etiqueta)
+                        !r.dentro -> tr(" (fuera de la geocerca: envía una justificación)")
                         else -> ""
                     }
                 }
             }
         } catch (ex: Exception) {
-            mensaje.value = "Error al registrar: ${ex.message}"
+            mensaje.value = tr("Error al registrar: {0}", ex.message)
         } finally {
             procesando.value = false
         }
@@ -198,8 +280,8 @@ class ColaboradorViewModel @Inject constructor(
     fun enviarJustificacion(motivo: MotivoJustificacion, detalle: String, fecha: String, incidencia: TipoIncidencia?) = viewModelScope.launch {
         val u = ui.value.usuario ?: return@launch
         runCatching { repo.enviarJustificacion(u, motivo, detalle, fecha, incidencia) }
-            .onSuccess { mensaje.value = "Justificación enviada al Administrador" }
-            .onFailure { mensaje.value = "No se pudo enviar: ${it.message}" }
+            .onSuccess { mensaje.value = tr("Justificación enviada al Administrador") }
+            .onFailure { mensaje.value = tr("No se pudo enviar: {0}", it.message) }
     }
 
     fun cambiarMes(delta: Int) = mesSeleccionado.update {
@@ -208,13 +290,13 @@ class ColaboradorViewModel @Inject constructor(
 
     // Notificaciones de descuento que el colaborador ya marcó como leídas
     private val prefsLeidas = context.getSharedPreferences("notif_leidas", Context.MODE_PRIVATE)
-    val descuentosLeidos = MutableStateFlow(prefsLeidas.getStringSet("desc_$uid", emptySet()).orEmpty().toSet())
+    val descuentosLeidos = MutableStateFlow(prefsLeidas.getStringSet("desc_${uid}", emptySet()).orEmpty().toSet())
 
     fun marcarDescuentosLeidos(ids: Collection<String>) {
         if (ids.isEmpty() || descuentosLeidos.value.containsAll(ids)) return
         val nuevas = (descuentosLeidos.value + ids).let { if (it.size > 1000) it.toList().takeLast(1000).toSet() else it }
         descuentosLeidos.value = nuevas
-        prefsLeidas.edit().putStringSet("desc_$uid", nuevas).apply()
+        prefsLeidas.edit().putStringSet("desc_${uid}", nuevas).apply()
     }
 
     fun consumirMensaje() { mensaje.value = null }

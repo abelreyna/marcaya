@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.colaborador
 
+import com.juanreyna.registrotiempo.util.tr
+
 import android.app.DatePickerDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -87,27 +89,27 @@ internal fun PestanaJustificar(vm: ColaboradorViewModel, ui: UiColaborador) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text(
-                "Cuando se detecta una falta, tardanza, salida anticipada o exceso de descanso, tu empleador recibe una alerta. " +
-                    "Justifícala aquí para que la revise.",
+                tr("Cuando se detecta una falta, tardanza, salida anticipada o exceso de descanso, tu empleador recibe una alerta. ") +
+                    tr("Justifícala aquí para que la revise."),
                 Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodyMedium, color = TextoSecundario
             )
         }
 
         // 1) Incidencias por justificar
-        item { TituloSeccion(if (porJustificar.isEmpty()) "Sin incidencias por justificar" else "Por justificar (${porJustificar.size})") }
+        item { TituloSeccion(if (porJustificar.isEmpty()) tr("Sin incidencias por justificar") else tr("Por justificar ({0})", porJustificar.size)) }
         if (porJustificar.isEmpty()) item {
-            Text("¡Todo en orden! No tienes incidencias pendientes este mes.", color = VerdeEsmeralda, style = MaterialTheme.typography.bodyMedium)
+            Text(tr("¡Todo en orden! No tienes incidencias pendientes este mes."), color = VerdeEsmeralda, style = MaterialTheme.typography.bodyMedium)
         }
         items(porJustificar, key = { it.clave }) { i ->
             TarjetaIncidencia(i) {
-                if (seleccion == i.clave) Text("Completa el formulario de abajo ↓", color = Teal, fontWeight = FontWeight.SemiBold)
-                else BotonPill("Justificar", { seleccion = i.clave; formularioLibre = false; motivo = null; detalle = "" }, alto = 44.dp)
+                if (seleccion == i.clave) Text(tr("Completa el formulario de abajo ↓"), color = Teal, fontWeight = FontWeight.SemiBold)
+                else BotonPill(tr("Justificar"), { seleccion = i.clave; formularioLibre = false; motivo = null; detalle = "" }, alto = 44.dp)
             }
         }
 
         // 2) Formulario
         if (mostrarFormulario) item {
-            Seccion(if (sel != null) "Justificar: ${sel.titulo} · ${sel.fecha}" else "Solicitar permiso / justificar otra fecha", borde = Teal) {
+            Seccion(if (sel != null) tr("Justificar: {0} · {1}", sel.titulo, sel.fecha) else tr("Solicitar permiso / justificar otra fecha"), borde = Teal) {
                 if (sel == null) {
                     Row(
                         Modifier.fillMaxWidth().clickable {
@@ -118,15 +120,15 @@ internal fun PestanaJustificar(vm: ColaboradorViewModel, ui: UiColaborador) {
                         }
                     ) {
                         OutlinedTextField(
-                            fechaLibre, {}, readOnly = true, enabled = false, label = { Text("Fecha") }, shape = FormaCampo,
+                            fechaLibre, {}, readOnly = true, enabled = false, label = { Text(tr("Fecha")) }, shape = FormaCampo,
                             trailingIcon = { Icon(Icons.Default.CalendarMonth, null) }, modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
-                Text("Motivo", fontWeight = FontWeight.SemiBold)
+                Text(tr("Motivo"), fontWeight = FontWeight.SemiBold)
                 ExposedDropdownMenuBox(expanded = abierto, onExpandedChange = { abierto = it }) {
                     OutlinedTextField(
-                        motivoValido?.etiqueta ?: "Selecciona un motivo", {}, readOnly = true, shape = FormaCampo, colors = coloresCampo(),
+                        motivoValido?.etiqueta ?: tr("Selecciona un motivo"), {}, readOnly = true, shape = FormaCampo, colors = coloresCampo(),
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(abierto) },
                         modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                     )
@@ -134,56 +136,56 @@ internal fun PestanaJustificar(vm: ColaboradorViewModel, ui: UiColaborador) {
                         motivos.forEach { DropdownMenuItem(text = { Text(it.etiqueta) }, onClick = { motivo = it; abierto = false }) }
                     }
                 }
-                Text("Detalle", fontWeight = FontWeight.SemiBold)
+                Text(tr("Detalle"), fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
                     detalle, { detalle = it.take(500) },
-                    placeholder = { Text(if (motivoValido == MotivoJustificacion.DESCANSO_MEDICO) "Ej. N° de certificado médico, clínica…" else "Describe lo ocurrido") },
+                    placeholder = { Text(if (motivoValido == MotivoJustificacion.DESCANSO_MEDICO) tr("Ej. N° de certificado médico, clínica…") else tr("Describe lo ocurrido")) },
                     minLines = 3, shape = FormaCampo, colors = coloresCampo(), modifier = Modifier.fillMaxWidth()
                 )
                 val listo = motivoValido != null && detalle.trim().length >= 5
                 BotonPill(
-                    "Enviar justificación",
+                    tr("Enviar justificación"),
                     {
                         vm.enviarJustificacion(motivoValido!!, detalle.trim(), sel?.fecha ?: fechaLibre, sel?.tipo)
                         seleccion = null; formularioLibre = false; motivo = null; detalle = ""
                     },
                     enabled = listo
                 )
-                if (!listo) Text("Elige un motivo y escribe al menos 5 caracteres.", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
-                BotonPillContorno("Cancelar", { seleccion = null; formularioLibre = false }, Modifier.fillMaxWidth(), color = TextoSecundario)
+                if (!listo) Text(tr("Elige un motivo y escribe al menos 5 caracteres."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                BotonPillContorno(tr("Cancelar"), { seleccion = null; formularioLibre = false }, Modifier.fillMaxWidth(), color = TextoSecundario)
             }
         } else item {
-            BotonPillContorno("Solicitar permiso para otra fecha", { formularioLibre = true; seleccion = null; motivo = null }, Modifier.fillMaxWidth(), color = AzulMarino)
+            BotonPillContorno(tr("Solicitar permiso para otra fecha"), { formularioLibre = true; seleccion = null; motivo = null }, Modifier.fillMaxWidth(), color = AzulMarino)
         }
 
         // 3) Historial de incidencias del mes (en revisión, justificadas, no autorizadas)
         if (resto.isNotEmpty()) {
-            item { TituloSeccion("Incidencias del mes") }
+            item { TituloSeccion(tr("Incidencias del mes")) }
             items(resto, key = { it.clave }) { TarjetaIncidencia(it) }
         }
 
         // 4) Permisos / justificaciones sin incidencia asociada
         val libres = ui.justificaciones.filter { j -> incidencias.none { it.justificacion?.id == j.id } }
         if (libres.isNotEmpty()) {
-            item { TituloSeccion("Otras justificaciones y permisos") }
+            item { TituloSeccion(tr("Otras justificaciones y permisos")) }
             items(libres, key = { it.id }) { j ->
                 Seccion(borde = Borde) {
                     Row {
                         Column(Modifier.weight(1f)) {
-                            Text((j.incidencia?.etiqueta?.let { "$it · " } ?: "") + j.motivo.etiqueta, fontWeight = FontWeight.SemiBold)
+                            Text((j.incidencia?.etiqueta?.let { "${it} · " } ?: "") + j.motivo.etiqueta, fontWeight = FontWeight.SemiBold)
                             Text(j.fecha, style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
                         }
                         when (j.estado) {
-                            EstadoJustificacion.PENDIENTE -> ChipSimple("En revisión", Ambar)
-                            EstadoJustificacion.APROBADA -> ChipSimple("Aprobada", VerdeEsmeralda)
-                            EstadoJustificacion.RECHAZADA -> ChipSimple("No autorizada", Rojo)
+                            EstadoJustificacion.PENDIENTE -> ChipSimple(tr("En revisión"), Ambar)
+                            EstadoJustificacion.APROBADA -> ChipSimple(tr("Aprobada"), VerdeEsmeralda)
+                            EstadoJustificacion.RECHAZADA -> ChipSimple(tr("No autorizada"), Rojo)
                         }
                     }
                     if (j.detalle.isNotBlank()) Text(j.detalle, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
-        if (incidencias.isEmpty() && ui.justificaciones.isEmpty()) item { TextoCentrado("Aún no tienes incidencias ni justificaciones.") }
+        if (incidencias.isEmpty() && ui.justificaciones.isEmpty()) item { TextoCentrado(tr("Aún no tienes incidencias ni justificaciones.")) }
         item { Spacer(Modifier.height(16.dp)) }
     }
 }

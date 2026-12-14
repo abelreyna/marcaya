@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.domain.model
 
+import com.juanreyna.registrotiempo.util.tr
+
 /** Roles soportados por la aplicación. */
 enum class Rol { ADMINISTRADOR, COLABORADOR }
 
@@ -8,83 +10,83 @@ enum class ModoPago { SIMPLE, AVANZADO }
 
 /** Regímenes laborales soportados en el Modo Avanzado Perú. */
 enum class RegimenLaboral(val etiqueta: String) {
-    GENERAL("Régimen General"),
-    MICROEMPRESA("REMYPE — Microempresa"),
-    PEQUENA_EMPRESA("REMYPE — Pequeña Empresa")
+    GENERAL(tr("Régimen General")),
+    MICROEMPRESA(tr("REMYPE — Microempresa")),
+    PEQUENA_EMPRESA(tr("REMYPE — Pequeña Empresa"))
 }
 
 enum class SistemaPension(val etiqueta: String) {
     ONP("ONP"),
-    AFP_INTEGRA("AFP Integra"),
-    AFP_PRIMA("AFP Prima"),
-    AFP_PROFUTURO("AFP Profuturo"),
-    AFP_HABITAT("AFP Hábitat")
+    AFP_INTEGRA(tr("AFP Integra")),
+    AFP_PRIMA(tr("AFP Prima")),
+    AFP_PROFUTURO(tr("AFP Profuturo")),
+    AFP_HABITAT(tr("AFP Hábitat"))
 }
 
 enum class Moneda(val simbolo: String) { PEN("S/"), USD("$") }
 
 enum class TipoMarcaje(val etiqueta: String, val requiereRostro: Boolean) {
     // Rostro solo al iniciar el turno de la mañana (Ingreso) y el de la tarde (Fin Descanso)
-    INGRESO("Ingreso", true),
-    INICIO_DESCANSO("Inicio Descanso", false),
-    FIN_DESCANSO("Fin Descanso", true),
-    SALIDA("Salida", false),
+    INGRESO(tr("Ingreso"), true),
+    INICIO_DESCANSO(tr("Inicio Descanso"), false),
+    FIN_DESCANSO(tr("Fin Descanso"), true),
+    SALIDA(tr("Salida"), false),
     // Permiso a los servicios higiénicos: pausa sin pago; lo puede marcar el colaborador o el empleador
-    INICIO_SSHH("Ida a SS.HH.", false),
-    FIN_SSHH("Regreso de SS.HH.", false)
+    INICIO_SSHH(tr("Ida a SS.HH."), false),
+    FIN_SSHH(tr("Regreso de SS.HH."), false)
 }
 
 enum class EstadoColaborador(val etiqueta: String) {
-    SIN_MARCAR("Sin marcar"),
-    DENTRO_AREA("Dentro del área"),
-    EN_DESCANSO("En descanso"),
-    EN_SSHH("En SS.HH."),
-    FUERA_RANGO("Fuera de rango"),
-    TARDANZA("Tardanza"),
-    JORNADA_CERRADA("Jornada cerrada")
+    SIN_MARCAR(tr("Sin marcar")),
+    DENTRO_AREA(tr("Dentro del área")),
+    EN_DESCANSO(tr("En descanso")),
+    EN_SSHH(tr("En SS.HH.")),
+    FUERA_RANGO(tr("Fuera de rango")),
+    TARDANZA(tr("Tardanza")),
+    JORNADA_CERRADA(tr("Jornada cerrada"))
 }
 
 enum class EstadoJustificacion { PENDIENTE, APROBADA, RECHAZADA }
 
 /** Tipos de incidencia de asistencia detectados automáticamente a partir del horario. */
 enum class TipoIncidencia(val etiqueta: String) {
-    FALTA("Falta (inasistencia)"),
-    TARDANZA("Tardanza en ingreso"),
-    DESCANSO_FUERA_HORARIO("Descanso fuera de horario"),
-    EXCESO_DESCANSO("Retorno tardío del descanso"),
-    SALIDA_ANTICIPADA("Salida anticipada"),
-    SALIDA_TARDIA("Salida después del horario"),
-    SIN_SALIDA("No marcó salida"),
-    FUERA_GEOCERCA("Marcaje fuera de la zona")
+    FALTA(tr("Falta (inasistencia)")),
+    TARDANZA(tr("Tardanza en ingreso")),
+    DESCANSO_FUERA_HORARIO(tr("Descanso fuera de horario")),
+    EXCESO_DESCANSO(tr("Retorno tardío del descanso")),
+    SALIDA_ANTICIPADA(tr("Salida anticipada")),
+    SALIDA_TARDIA(tr("Salida después del horario")),
+    SIN_SALIDA(tr("No marcó salida")),
+    FUERA_GEOCERCA(tr("Marcaje fuera de la zona"))
 }
 
 /** Estado de una incidencia según su justificación. */
 enum class EstadoIncidencia(val etiqueta: String) {
-    POR_JUSTIFICAR("Por justificar"),
-    EN_REVISION("En revisión"),
-    JUSTIFICADA("Justificada"),
-    NO_AUTORIZADA("No autorizada")
+    POR_JUSTIFICAR(tr("Por justificar")),
+    EN_REVISION(tr("En revisión")),
+    JUSTIFICADA(tr("Justificada")),
+    NO_AUTORIZADA(tr("No autorizada"))
 }
 
 /** Motivos de justificación; [aplica] indica a qué incidencias corresponde (vacío = a todas). */
 enum class MotivoJustificacion(val etiqueta: String, val aplica: Set<TipoIncidencia> = emptySet()) {
-    DESCANSO_MEDICO("Enfermedad / descanso médico", setOf(TipoIncidencia.FALTA, TipoIncidencia.TARDANZA, TipoIncidencia.SALIDA_ANTICIPADA)),
-    CITA_MEDICA("Cita médica", setOf(TipoIncidencia.FALTA, TipoIncidencia.TARDANZA, TipoIncidencia.SALIDA_ANTICIPADA, TipoIncidencia.EXCESO_DESCANSO, TipoIncidencia.DESCANSO_FUERA_HORARIO)),
-    EMERGENCIA_FAMILIAR("Emergencia familiar", setOf(TipoIncidencia.FALTA, TipoIncidencia.TARDANZA, TipoIncidencia.SALIDA_ANTICIPADA, TipoIncidencia.EXCESO_DESCANSO, TipoIncidencia.DESCANSO_FUERA_HORARIO)),
-    DUELO("Fallecimiento de familiar (duelo)", setOf(TipoIncidencia.FALTA, TipoIncidencia.SALIDA_ANTICIPADA)),
-    TRANSPORTE("Problemas de transporte / tránsito", setOf(TipoIncidencia.TARDANZA, TipoIncidencia.EXCESO_DESCANSO)),
-    PERMISO_AUTORIZADO("Permiso autorizado por el jefe", setOf(TipoIncidencia.FALTA, TipoIncidencia.TARDANZA, TipoIncidencia.SALIDA_ANTICIPADA, TipoIncidencia.EXCESO_DESCANSO, TipoIncidencia.DESCANSO_FUERA_HORARIO, TipoIncidencia.SALIDA_TARDIA)),
-    HORAS_EXTRA("Horas extras / trabajo pendiente", setOf(TipoIncidencia.SALIDA_TARDIA, TipoIncidencia.DESCANSO_FUERA_HORARIO)),
-    ATENCION_CLIENTE("Atención a cliente o urgencia del trabajo", setOf(TipoIncidencia.SALIDA_TARDIA, TipoIncidencia.DESCANSO_FUERA_HORARIO, TipoIncidencia.EXCESO_DESCANSO)),
-    VACACIONES("Vacaciones", setOf(TipoIncidencia.FALTA)),
-    LICENCIA("Licencia (maternidad, paternidad u otra)", setOf(TipoIncidencia.FALTA)),
-    TRAMITE("Trámite personal / judicial", setOf(TipoIncidencia.FALTA, TipoIncidencia.TARDANZA, TipoIncidencia.SALIDA_ANTICIPADA)),
-    COMISION_SERVICIOS("Comisión de servicios", setOf(TipoIncidencia.FALTA, TipoIncidencia.FUERA_GEOCERCA, TipoIncidencia.SALIDA_ANTICIPADA, TipoIncidencia.TARDANZA)),
-    TRABAJO_CAMPO("Trabajo de campo", setOf(TipoIncidencia.FUERA_GEOCERCA, TipoIncidencia.FALTA, TipoIncidencia.SIN_SALIDA)),
-    CAPACITACION("Capacitación / curso", setOf(TipoIncidencia.FALTA, TipoIncidencia.TARDANZA, TipoIncidencia.SALIDA_ANTICIPADA)),
-    OLVIDO_MARCAJE("Olvidé marcar a tiempo", setOf(TipoIncidencia.SIN_SALIDA, TipoIncidencia.SALIDA_TARDIA, TipoIncidencia.DESCANSO_FUERA_HORARIO, TipoIncidencia.EXCESO_DESCANSO)),
-    PROBLEMA_TECNICO("Problemas técnicos (app / GPS / celular)"),
-    OTRO("Otro");
+    DESCANSO_MEDICO(tr("Enfermedad / descanso médico"), setOf(TipoIncidencia.FALTA, TipoIncidencia.TARDANZA, TipoIncidencia.SALIDA_ANTICIPADA)),
+    CITA_MEDICA(tr("Cita médica"), setOf(TipoIncidencia.FALTA, TipoIncidencia.TARDANZA, TipoIncidencia.SALIDA_ANTICIPADA, TipoIncidencia.EXCESO_DESCANSO, TipoIncidencia.DESCANSO_FUERA_HORARIO)),
+    EMERGENCIA_FAMILIAR(tr("Emergencia familiar"), setOf(TipoIncidencia.FALTA, TipoIncidencia.TARDANZA, TipoIncidencia.SALIDA_ANTICIPADA, TipoIncidencia.EXCESO_DESCANSO, TipoIncidencia.DESCANSO_FUERA_HORARIO)),
+    DUELO(tr("Fallecimiento de familiar (duelo)"), setOf(TipoIncidencia.FALTA, TipoIncidencia.SALIDA_ANTICIPADA)),
+    TRANSPORTE(tr("Problemas de transporte / tránsito"), setOf(TipoIncidencia.TARDANZA, TipoIncidencia.EXCESO_DESCANSO)),
+    PERMISO_AUTORIZADO(tr("Permiso autorizado por el jefe"), setOf(TipoIncidencia.FALTA, TipoIncidencia.TARDANZA, TipoIncidencia.SALIDA_ANTICIPADA, TipoIncidencia.EXCESO_DESCANSO, TipoIncidencia.DESCANSO_FUERA_HORARIO, TipoIncidencia.SALIDA_TARDIA)),
+    HORAS_EXTRA(tr("Horas extras / trabajo pendiente"), setOf(TipoIncidencia.SALIDA_TARDIA, TipoIncidencia.DESCANSO_FUERA_HORARIO)),
+    ATENCION_CLIENTE(tr("Atención a cliente o urgencia del trabajo"), setOf(TipoIncidencia.SALIDA_TARDIA, TipoIncidencia.DESCANSO_FUERA_HORARIO, TipoIncidencia.EXCESO_DESCANSO)),
+    VACACIONES(tr("Vacaciones"), setOf(TipoIncidencia.FALTA)),
+    LICENCIA(tr("Licencia (maternidad, paternidad u otra)"), setOf(TipoIncidencia.FALTA)),
+    TRAMITE(tr("Trámite personal / judicial"), setOf(TipoIncidencia.FALTA, TipoIncidencia.TARDANZA, TipoIncidencia.SALIDA_ANTICIPADA)),
+    COMISION_SERVICIOS(tr("Comisión de servicios"), setOf(TipoIncidencia.FALTA, TipoIncidencia.FUERA_GEOCERCA, TipoIncidencia.SALIDA_ANTICIPADA, TipoIncidencia.TARDANZA)),
+    TRABAJO_CAMPO(tr("Trabajo de campo"), setOf(TipoIncidencia.FUERA_GEOCERCA, TipoIncidencia.FALTA, TipoIncidencia.SIN_SALIDA)),
+    CAPACITACION(tr("Capacitación / curso"), setOf(TipoIncidencia.FALTA, TipoIncidencia.TARDANZA, TipoIncidencia.SALIDA_ANTICIPADA)),
+    OLVIDO_MARCAJE(tr("Olvidé marcar a tiempo"), setOf(TipoIncidencia.SIN_SALIDA, TipoIncidencia.SALIDA_TARDIA, TipoIncidencia.DESCANSO_FUERA_HORARIO, TipoIncidencia.EXCESO_DESCANSO)),
+    PROBLEMA_TECNICO(tr("Problemas técnicos (app / GPS / celular)")),
+    OTRO(tr("Otro"));
 
     companion object {
         fun para(tipo: TipoIncidencia?): List<MotivoJustificacion> =
@@ -194,7 +196,7 @@ data class Usuario(
 )
 
 data class Geocerca(
-    val nombre: String = "Oficina Central",
+    val nombre: String = tr("Oficina Central"),
     val latitud: Double = -12.046374,
     val longitud: Double = -77.042793,
     val radioMetros: Double = 100.0
@@ -215,8 +217,34 @@ data class Empresa(
     /** Horario que se asigna automáticamente a cada colaborador que se registra con el código (null = no definido). */
     val horarioPredeterminado: Horario? = null,
     /** Permiso a SS.HH. (pausa sin pago): solo aparece si el administrador lo activa. */
-    val sshhHabilitado: Boolean = false
-)
+    val sshhHabilitado: Boolean = false,
+    /** Vigencia de la suscripción Premium pagada con Google Play (la app del administrador la renueva). */
+    val premiumHastaMillis: Long = 0L,
+    /** Cada cuánto paga el empleador (Premium: cierres de pago). */
+    val frecuenciaPago: FrecuenciaPago = FrecuenciaPago.MENSUAL,
+    /**
+     * Día de pago: semanal = día ISO (1 lunes … 7 domingo); mensual = día del mes (1–31, si el mes es más corto se usa el último);
+     * diario y quincenal (15 y fin de mes) no lo usan.
+     */
+    val diaPago: Int = 31,
+    /** Fin de la prueba gratuita de Premium (se concede una sola vez por empresa; 0 = aún no concedida). */
+    val pruebaPremiumHastaMillis: Long = 0L
+) {
+    /** Premium pagado: suscripción de Google Play vigente o plan VIP asignado por el desarrollador. */
+    fun esPremiumPagado(ahora: Long = System.currentTimeMillis()) = plan == "VIP" || premiumHastaMillis > ahora
+
+    /** Premium: pagado o dentro de la prueba gratuita. */
+    fun esPremium(ahora: Long = System.currentTimeMillis()) = !com.juanreyna.registrotiempo.util.PremiumGate.activo || esPremiumPagado(ahora) || pruebaPremiumHastaMillis > ahora
+
+    fun enPruebaPremium(ahora: Long = System.currentTimeMillis()) = com.juanreyna.registrotiempo.util.PremiumGate.activo && !esPremiumPagado(ahora) && pruebaPremiumHastaMillis > ahora
+
+    /** La prueba ya se usó y terminó, y no se suscribió. */
+    fun pruebaTerminada(ahora: Long = System.currentTimeMillis()) = com.juanreyna.registrotiempo.util.PremiumGate.activo && !esPremiumPagado(ahora) && pruebaPremiumHastaMillis in 1..ahora
+
+    /** Días que le quedan a la prueba (redondeado hacia arriba). */
+    fun diasPruebaRestantes(ahora: Long = System.currentTimeMillis()): Int =
+        if (pruebaPremiumHastaMillis <= ahora) 0 else ((pruebaPremiumHastaMillis - ahora + 86_399_999) / 86_400_000).toInt()
+}
 
 data class Marcaje(
     val id: String = "",
@@ -289,12 +317,60 @@ data class Incidencia(
     val estado: EstadoIncidencia,
     val justificacion: Justificacion?
 ) {
-    val clave get() = "$colaboradorId|$fecha|${tipo.name}"
+    val clave get() = "${colaboradorId}|${fecha}|${tipo.name}"
     /** "Falta no autorizada", "Tardanza justificada", etc. */
     val titulo get() = when {
-        tipo == TipoIncidencia.FALTA && estado == EstadoIncidencia.NO_AUTORIZADA -> "Falta no autorizada"
-        tipo == TipoIncidencia.FALTA && estado == EstadoIncidencia.JUSTIFICADA -> "Falta justificada"
-        tipo == TipoIncidencia.FALTA && estado == EstadoIncidencia.POR_JUSTIFICAR -> "Falta injustificada"
+        tipo == TipoIncidencia.FALTA && estado == EstadoIncidencia.NO_AUTORIZADA -> tr("Falta no autorizada")
+        tipo == TipoIncidencia.FALTA && estado == EstadoIncidencia.JUSTIFICADA -> tr("Falta justificada")
+        tipo == TipoIncidencia.FALTA && estado == EstadoIncidencia.POR_JUSTIFICAR -> tr("Falta injustificada")
         else -> tipo.etiqueta
     }
+}
+
+/** Frecuencia con la que el empleador paga a su equipo. */
+enum class FrecuenciaPago(val etiqueta: String, val detalle: String) {
+    DIARIA(tr("Diario"), tr("Pagas al terminar cada jornada")),
+    SEMANAL(tr("Semanal"), tr("Un día fijo de cada semana")),
+    QUINCENAL(tr("Quincenal"), tr("El 15 y el último día del mes")),
+    MENSUAL(tr("Mensual"), tr("Un día fijo de cada mes"))
+}
+
+enum class MetodoPago(val etiqueta: String) {
+    EFECTIVO(tr("Efectivo")), YAPE(tr("Yape")), PLIN(tr("Plin")), TRANSFERENCIA(tr("Transferencia")), OTRO(tr("Otro"))
+}
+
+/** Estado de un pago: el colaborador confirma que lo recibió o lo observa. */
+enum class EstadoPago(val etiqueta: String) {
+    PENDIENTE(tr("Por confirmar")), CONFIRMADO(tr("Recibido")), OBSERVADO(tr("Observado"))
+}
+
+/**
+ * Cierre de pago (Premium): el empleador declara pagado el periodo [desde]–[hasta] (fechas "yyyy-MM-dd", inclusive).
+ * Desde el día siguiente a [hasta], el contador "por cobrar" del colaborador vuelve a cero.
+ */
+data class Pago(
+    val id: String = "",
+    val adminId: String = "",
+    val colaboradorId: String = "",
+    val colaboradorNombre: String = "",
+    val desde: String = "",
+    val hasta: String = "",
+    val dias: Int = 0,
+    val minutos: Long = 0,
+    /** Ganado por horas en el periodo, descuentos del empleador y monto calculado (bruto − descuentos). */
+    val bruto: Double = 0.0,
+    val descuentos: Double = 0.0,
+    val calculado: Double = 0.0,
+    /** Monto realmente pagado (el empleador puede ajustarlo: bonos, redondeo, adelantos). */
+    val monto: Double = 0.0,
+    val metodo: MetodoPago = MetodoPago.EFECTIVO,
+    val referencia: String = "",
+    val nota: String = "",
+    val estado: EstadoPago = EstadoPago.PENDIENTE,
+    val observacion: String = "",
+    val creadoMillis: Long? = null,
+    val respondidoMillis: Long? = null
+) {
+    /** Diferencia entre lo pagado y lo calculado (positivo = bono o redondeo a favor del colaborador). */
+    val ajuste: Double get() = monto - calculado
 }

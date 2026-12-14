@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.data.repository
 
+import com.juanreyna.registrotiempo.util.tr
+
 import com.juanreyna.registrotiempo.domain.model.Celular
 import com.juanreyna.registrotiempo.domain.model.TipoDocumento
 import kotlinx.coroutines.coroutineScope
@@ -45,6 +47,35 @@ class FirestoreRepository @Inject constructor() {
     private val marcajes get() = db.collection("marcajes")
     private val justificaciones get() = db.collection("justificaciones")
     private val descuentos get() = db.collection("descuentos")
+    private val pagos get() = db.collection("pagos")
+
+    // ---------- Huella facial (reconocimiento 1:1) ----------
+    private val rostros get() = db.collection("rostros")
+
+    /** Huella facial registrada del colaborador (128 números, sin foto), en tiempo real. */
+    fun observarHuella(uid: String): Flow<EstadoHuella> = callbackFlow {
+        val reg = rostros.document(uid).addSnapshotListener { s, e ->
+            if (e != null) { trySend(EstadoHuella.Error); return@addSnapshotListener }
+            @Suppress("UNCHECKED_CAST")
+            val v = (s?.get("vector") as? List<Number>)?.map { it.toFloat() }?.toFloatArray()
+            trySend(if (v != null && v.size == 128) EstadoHuella.Registrada(v) else EstadoHuella.SinRegistro)
+        }
+        awaitClose { reg.remove() }
+    }
+
+    /** El colaborador registra su huella una sola vez, con consentimiento (las reglas impiden reemplazarla). */
+    suspend fun registrarHuella(uid: String, vector: FloatArray) {
+        rostros.document(uid).set(mapOf(
+            "vector" to vector.map { it.toDouble() },
+            "consentimiento" to true,
+            "creado" to FieldValue.serverTimestamp()
+        )).await()
+    }
+
+    suspend fun tieneHuella(uid: String): Boolean = rostros.document(uid).get().await().exists()
+
+    /** El empleador borra la huella para que el colaborador la registre de nuevo (o al retirarlo del equipo). */
+    suspend fun borrarHuella(uid: String) { rostros.document(uid).delete().await() }
 
     // ---------- Perfiles ----------
     suspend fun obtenerUsuario(uid: String): Usuario? =
@@ -129,18 +160,18 @@ class FirestoreRepository @Inject constructor() {
             }.await()
             if (ok) return codigo
         }
-        error("No se pudo generar un código único, intenta de nuevo")
+        error(tr("No se pudo generar un código único, intenta de nuevo"))
     }
 
     /** Registro del Colaborador vinculado mediante el Código de Administrador. */
     suspend fun registrarColaborador(
         uid: String, correo: String, nombre: String, tipoDocumento: TipoDocumento, dni: String, telefono: String, codigo: String
     ) {
-        require(tipoDocumento.esValido(dni)) { "El ${tipoDocumento.etiqueta} debe tener ${tipoDocumento.digitos} dígitos" }
-        require(Celular.esValido(telefono)) { "El celular debe tener 9 dígitos y empezar con 9" }
+        require(tipoDocumento.esValido(dni)) { tr("El {0} debe tener {1} dígitos", tipoDocumento.etiqueta, tipoDocumento.digitos) }
+        require(Celular.esValido(telefono)) { tr("El celular debe tener 9 dígitos y empezar con 9") }
         val cod = codigo.trim().uppercase()
         val doc = codigos.document(cod).get().await()
-        val adminId = doc.getString("adminId") ?: error("Código de Administrador no válido")
+        val adminId = doc.getString("adminId") ?: error(tr("Código de Administrador no válido"))
         usuarios.document(uid).set(
             mapOf(
                 "rol" to Rol.COLABORADOR.name, "adminId" to adminId, "codigoVinculo" to cod,
@@ -165,7 +196,7 @@ class FirestoreRepository @Inject constructor() {
         uid: String, config: ConfigPago, horario: Horario, activo: Boolean, tipoDocumento: TipoDocumento? = null, dni: String? = null
     ) {
         val documento = if (tipoDocumento != null && dni != null) {
-            require(tipoDocumento.esValido(dni)) { "El ${tipoDocumento.etiqueta} debe tener ${tipoDocumento.digitos} dígitos" }
+            require(tipoDocumento.esValido(dni)) { tr("El {0} debe tener {1} dígitos", tipoDocumento.etiqueta, tipoDocumento.digitos) }
             mapOf("tipoDocumento" to tipoDocumento.name, "dni" to dni)
         } else emptyMap()
         usuarios.document(uid).update(
@@ -201,7 +232,7 @@ class FirestoreRepository @Inject constructor() {
 
     /** RUC (11 dígitos) y razón social del empleador para boletas y reportes legales. */
     suspend fun guardarDatosEmpleador(adminId: String, ruc: String, razonSocial: String) {
-        require(ruc.matches(Regex("(10|15|16|17|20)[0-9]{9}"))) { "El RUC debe tener 11 dígitos y empezar con 10, 15, 16, 17 o 20" }
+        require(ruc.matches(Regex("(10|15|16|17|20)[0-9]{9}"))) { tr("El RUC debe tener 11 dígitos y empezar con 10, 15, 16, 17 o 20") }
         empresas.document(adminId).update(mapOf("ruc" to ruc, "razonSocial" to razonSocial.trim())).await()
     }
 
@@ -393,10 +424,10 @@ class FirestoreRepository @Inject constructor() {
     // ---------- Descuentos aplicados por el empleador ----------
     /** El empleador aplica un descuento a un colaborador de su equipo en un día concreto. */
     suspend fun aplicarDescuento(adminUid: String, colaborador: Usuario, concepto: String, motivo: String, monto: Double, fecha: String) {
-        require(concepto.isNotBlank()) { "Escribe el nombre del descuento" }
-        require(motivo.isNotBlank()) { "Escribe el motivo del descuento" }
-        require(monto > 0 && monto <= 100_000) { "El monto debe ser mayor a 0" }
-        require(Regex("\\d{4}-\\d{2}-\\d{2}").matches(fecha)) { "Fecha no válida" }
+        require(concepto.isNotBlank()) { tr("Escribe el nombre del descuento") }
+        require(motivo.isNotBlank()) { tr("Escribe el motivo del descuento") }
+        require(monto > 0 && monto <= 100_000) { tr("El monto debe ser mayor a 0") }
+        require(Regex("\\d{4}-\\d{2}-\\d{2}").matches(fecha)) { tr("Fecha no válida") }
         descuentos.add(
             mapOf(
                 "colaboradorId" to colaborador.uid,
@@ -433,6 +464,103 @@ class FirestoreRepository @Inject constructor() {
         descuentos.document(id).delete().await()
     }
 
+    // ---------- Prueba gratuita de Premium ----------
+    /**
+     * Concede la prueba Premium de [dias] días a la empresa si nunca la tuvo (empresas nuevas y las que ya existían).
+     * Las reglas solo permiten fijarla una vez y como máximo 31 días hacia adelante.
+     */
+    suspend fun activarPruebaPremium(adminId: String, dias: Int) {
+        if (dias <= 0) return
+        val doc = empresas.document(adminId).get().await()
+        if (!doc.exists() || doc.contains("pruebaPremiumHasta")) return
+        empresas.document(adminId).update(
+            "pruebaPremiumHasta", Timestamp(java.util.Date(System.currentTimeMillis() + dias.coerceAtMost(30) * 86_400_000L))
+        ).await()
+    }
+
+    // ---------- Cierres de pago (Premium) ----------
+    /** Frecuencia y día de pago de la empresa. */
+    suspend fun guardarFrecuenciaPago(adminId: String, frecuencia: com.juanreyna.registrotiempo.domain.model.FrecuenciaPago, dia: Int) {
+        empresas.document(adminId).update(mapOf("frecuenciaPago" to frecuencia.name, "diaPago" to dia)).await()
+    }
+
+    /**
+     * El empleador registra que pagó al colaborador el periodo de la liquidación: desde el día siguiente
+     * a [com.juanreyna.registrotiempo.domain.calc.Liquidacion.hasta] el contador por cobrar vuelve a cero.
+     */
+    suspend fun registrarPago(
+        adminUid: String, colaborador: Usuario, liq: com.juanreyna.registrotiempo.domain.calc.Liquidacion,
+        monto: Double, metodo: com.juanreyna.registrotiempo.domain.model.MetodoPago, referencia: String, nota: String
+    ) {
+        require(monto >= 0 && monto <= 1_000_000) { tr("Monto no válido") }
+        require(liq.desde <= liq.hasta) { tr("El periodo no es válido") }
+        require(referencia.length <= 60 && nota.length <= 300) { tr("Texto demasiado largo") }
+        val r2 = { v: Double -> java.math.BigDecimal.valueOf(v).setScale(2, java.math.RoundingMode.HALF_UP).toDouble() }
+        pagos.add(
+            mapOf(
+                "adminId" to colaborador.adminId,
+                "colaboradorId" to colaborador.uid,
+                "colaboradorNombre" to colaborador.nombre,
+                "desde" to liq.desde,
+                "hasta" to liq.hasta,
+                "dias" to liq.diasTrabajados,
+                "minutos" to liq.minutos,
+                "bruto" to liq.bruto,
+                "descuentos" to liq.totalDescuentos,
+                "calculado" to liq.neto,
+                "monto" to r2(monto),
+                "metodo" to metodo.name,
+                "referencia" to referencia.trim(),
+                "nota" to nota.trim(),
+                "estado" to com.juanreyna.registrotiempo.domain.model.EstadoPago.PENDIENTE.name,
+                "registradoPor" to adminUid,
+                "creado" to FieldValue.serverTimestamp()
+            )
+        ).await()
+    }
+
+    /** Pagos de una empresa ("adminId") o de un colaborador ("colaboradorId"), del más reciente al más antiguo. */
+    fun observarPagos(campo: String, valor: String): Flow<List<com.juanreyna.registrotiempo.domain.model.Pago>> = callbackFlow {
+        val reg = pagos.whereEqualTo(campo, valor).addSnapshotListener { s, _ ->
+            trySend(
+                s?.documents?.map { it.aPago() }
+                    ?.sortedWith(compareByDescending<com.juanreyna.registrotiempo.domain.model.Pago> { it.hasta }.thenByDescending { it.creadoMillis ?: Long.MAX_VALUE })
+                    ?: emptyList()
+            )
+        }
+        awaitClose { reg.remove() }
+    }
+
+    /** El colaborador confirma que recibió el pago, o lo observa explicando el problema. */
+    suspend fun responderPago(id: String, recibido: Boolean, observacion: String = "") {
+        require(recibido || observacion.isNotBlank()) { tr("Cuéntale a tu empleador cuál es el problema") }
+        require(observacion.length <= 300) { tr("Texto demasiado largo") }
+        pagos.document(id).update(
+            mapOf(
+                "estado" to (if (recibido) com.juanreyna.registrotiempo.domain.model.EstadoPago.CONFIRMADO else com.juanreyna.registrotiempo.domain.model.EstadoPago.OBSERVADO).name,
+                "observacion" to observacion.trim(),
+                "respondido" to FieldValue.serverTimestamp()
+            )
+        ).await()
+    }
+
+    /** El empleador anula un pago registrado por error: ese periodo vuelve a quedar por cobrar. */
+    suspend fun anularPago(id: String) {
+        pagos.document(id).delete().await()
+    }
+
+    /**
+     * Marcajes en vivo de varios meses de una empresa ("adminId") o de un colaborador ("colaboradorId").
+     * Solo filtros de igualdad: Firestore los resuelve sin índices compuestos.
+     */
+    fun observarMarcajesMeses(campo: String, valor: String, meses: List<String>): Flow<List<Marcaje>> = callbackFlow {
+        if (meses.isEmpty()) { trySend(emptyList()); awaitClose { }; return@callbackFlow }
+        val reg = marcajes.whereEqualTo(campo, valor).whereIn("mes", meses.take(10)).addSnapshotListener { s, _ ->
+            trySend(s?.documents?.map { it.aMarcaje() }?.sortedBy { it.timestampMillis ?: Long.MAX_VALUE } ?: emptyList())
+        }
+        awaitClose { reg.remove() }
+    }
+
     // ---------- Bajas, desvinculación y eliminación de cuentas ----------
 
     private fun exColaboradores(adminId: String) = empresas.document(adminId).collection("exColaboradores")
@@ -460,6 +588,7 @@ class FirestoreRepository @Inject constructor() {
     suspend fun desvincularColaborador(u: Usuario) {
         val b = db.batch()
         b.set(exColaboradores(u.adminId).document(u.uid), copiaExColaborador(u, "DESVINCULADO"))
+        b.delete(rostros.document(u.uid))
         b.update(usuarios.document(u.uid), camposDesvinculo)
         b.commit().await()
     }
@@ -468,7 +597,7 @@ class FirestoreRepository @Inject constructor() {
     suspend fun revincularColaborador(uid: String, codigo: String) {
         val cod = codigo.trim().uppercase()
         val doc = codigos.document(cod).get().await()
-        val adminId = doc.getString("adminId") ?: error("Código de Administrador no válido")
+        val adminId = doc.getString("adminId") ?: error(tr("Código de Administrador no válido"))
         usuarios.document(uid).update(mapOf("adminId" to adminId, "codigoVinculo" to cod, "activo" to true) + horarioDelCodigo(doc)).await()
     }
 
@@ -479,6 +608,7 @@ class FirestoreRepository @Inject constructor() {
     suspend fun eliminarPerfilColaborador(u: Usuario) {
         val b = db.batch()
         if (u.adminId.isNotBlank()) b.set(exColaboradores(u.adminId).document(u.uid), copiaExColaborador(u, "CUENTA_ELIMINADA"))
+        b.delete(rostros.document(u.uid))
         b.delete(usuarios.document(u.uid))
         b.commit().await()
     }
@@ -490,17 +620,18 @@ class FirestoreRepository @Inject constructor() {
     suspend fun eliminarEmpresa(adminId: String, progreso: (String) -> Unit = {}) {
         // Las reglas solo permiten borrar asistencia de una empresa marcada en eliminación
         empresas.document(adminId).update("eliminando", true).await()
-        progreso("Desvinculando colaboradores…")
+        progreso(tr("Desvinculando colaboradores…"))
         usuarios.whereEqualTo("adminId", adminId).whereEqualTo("rol", Rol.COLABORADOR.name).get().await()
             .documents.chunked(50).forEach { lote ->
                 coroutineScope { lote.map { async { it.reference.update(camposDesvinculo).await() } }.awaitAll() }
             }
-        progreso("Borrando marcajes…"); borrarConsulta(marcajes.whereEqualTo("adminId", adminId))
-        progreso("Borrando justificaciones…"); borrarConsulta(justificaciones.whereEqualTo("adminId", adminId))
-        progreso("Borrando alertas…"); borrarConsulta(db.collection("alertas").whereEqualTo("adminId", adminId))
-        progreso("Borrando descuentos…"); borrarConsulta(descuentos.whereEqualTo("adminId", adminId))
+        progreso(tr("Borrando marcajes…")); borrarConsulta(marcajes.whereEqualTo("adminId", adminId))
+        progreso(tr("Borrando justificaciones…")); borrarConsulta(justificaciones.whereEqualTo("adminId", adminId))
+        progreso(tr("Borrando alertas…")); borrarConsulta(db.collection("alertas").whereEqualTo("adminId", adminId))
+        progreso(tr("Borrando descuentos…")); borrarConsulta(descuentos.whereEqualTo("adminId", adminId))
+        progreso(tr("Borrando pagos…")); borrarConsulta(pagos.whereEqualTo("adminId", adminId))
         borrarConsulta(exColaboradores(adminId))
-        progreso("Borrando empresa…")
+        progreso(tr("Borrando empresa…"))
         val codigo = empresas.document(adminId).get().await().getString("codigoAdministrador")
         val b = db.batch()
         if (!codigo.isNullOrBlank()) b.delete(codigos.document(codigo))
@@ -520,6 +651,7 @@ class FirestoreRepository @Inject constructor() {
         val adminId = u.adminId
         val b = db.batch()
         b.set(exColaboradores(adminId).document(u.uid), copiaExColaborador(u, "ELIMINADO_POR_ADMIN"))
+        b.delete(rostros.document(u.uid))
         b.delete(usuarios.document(u.uid))
         b.commit().await()
         if (!borrarHistorial) return
@@ -527,6 +659,7 @@ class FirestoreRepository @Inject constructor() {
         borrarConsulta(justificaciones.whereEqualTo("adminId", adminId).whereEqualTo("colaboradorId", u.uid))
         borrarConsulta(db.collection("alertas").whereEqualTo("adminId", adminId).whereEqualTo("colaboradorId", u.uid))
         borrarConsulta(descuentos.whereEqualTo("adminId", adminId).whereEqualTo("colaboradorId", u.uid))
+        borrarConsulta(pagos.whereEqualTo("adminId", adminId).whereEqualTo("colaboradorId", u.uid))
         exColaboradores(adminId).document(u.uid).delete().await()
     }
 
@@ -538,4 +671,12 @@ class FirestoreRepository @Inject constructor() {
             coroutineScope { docs.map { async { it.reference.delete().await() } }.awaitAll() }
         }
     }
+}
+
+/** Estado de la huella facial del colaborador. */
+sealed interface EstadoHuella {
+    data object Cargando : EstadoHuella
+    data object SinRegistro : EstadoHuella
+    data object Error : EstadoHuella
+    class Registrada(val vector: FloatArray) : EstadoHuella
 }

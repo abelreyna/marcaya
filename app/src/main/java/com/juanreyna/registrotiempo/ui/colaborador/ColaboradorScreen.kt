@@ -1,5 +1,8 @@
 package com.juanreyna.registrotiempo.ui.colaborador
 
+import com.juanreyna.registrotiempo.util.tr
+
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoneyOff
@@ -85,6 +88,7 @@ import com.juanreyna.registrotiempo.domain.calc.JornadaCalculator
 import com.juanreyna.registrotiempo.domain.model.EstadoJustificacion
 import com.juanreyna.registrotiempo.domain.model.ModoPago
 import com.juanreyna.registrotiempo.domain.model.MotivoJustificacion
+import com.juanreyna.registrotiempo.data.repository.EstadoHuella
 import com.juanreyna.registrotiempo.domain.model.TipoMarcaje
 import com.juanreyna.registrotiempo.ui.components.BannerVip
 import com.juanreyna.registrotiempo.ui.components.BotonPill
@@ -172,12 +176,35 @@ fun ColaboradorScreen(
 
     LaunchedEffect(mensaje) { mensaje?.let { snackbar.showSnackbar(it); vm.consumirMensaje() } }
 
+    val huella by vm.huella.collectAsStateWithLifecycle()
+    val premium = ui.empresa?.esPremium() == true
     verificando?.let { tipo ->
-        VerificacionFacial(
-            tipo = tipo,
-            alVerificar = { verificando = null; vm.marcar(tipo, validacionFacial = true, bloqueadoPorVip = infoVip.bloqueado) },
-            alCancelar = { verificando = null }
-        )
+        // Plan gratuito: solo prueba de vida. Premium: identidad del colaborador + prueba de vida.
+        if (!premium) {
+            VerificacionFacial(
+                tipo = tipo, plantilla = null, conIdentidad = false,
+                alVerificar = { verificando = null; vm.marcar(tipo, validacionFacial = true, bloqueadoPorVip = infoVip.bloqueado) },
+                alCancelar = { verificando = null }
+            )
+            return
+        }
+        when (val h = huella) {
+            EstadoHuella.Cargando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            EstadoHuella.Error -> LaunchedEffect(Unit) {
+                verificando = null
+                snackbar.showSnackbar(tr("No se pudo leer tu rostro registrado. Revisa tu conexión e inténtalo de nuevo."))
+            }
+            else -> VerificacionFacial(
+                tipo = tipo,
+                plantilla = (h as? EstadoHuella.Registrada)?.vector,
+                alVerificar = { nueva ->
+                    verificando = null
+                    if (nueva != null) vm.registrarHuellaYMarcar(nueva, tipo, infoVip.bloqueado)
+                    else vm.marcar(tipo, validacionFacial = true, bloqueadoPorVip = infoVip.bloqueado)
+                },
+                alCancelar = { verificando = null }
+            )
+        }
         return
     }
 
@@ -195,7 +222,7 @@ fun ColaboradorScreen(
     }
 
     val primerNombre = ui.usuario?.nombre?.substringBefore(" ")?.ifBlank { null }
-    val titulos = listOf(primerNombre?.let { "Hola, $it" } ?: "Registrar Marcaje", "Mi Historial de Pagos", "Justificar Incidencia")
+    val titulos = listOf(primerNombre?.let { tr("Hola, {0}", it) } ?: tr("Registrar Marcaje"), tr("Mi Historial de Pagos"), tr("Justificar Incidencia"))
     Box(Modifier.fillMaxSize()) {
         MarcoPantalla(
             titulo = titulos[pestana],
@@ -207,13 +234,13 @@ fun ColaboradorScreen(
                 IconButton(onClick = { verNotificaciones = true }) {
                     androidx.compose.material3.BadgedBox(badge = {
                         if (sinLeer.isNotEmpty()) androidx.compose.material3.Badge { Text(if (sinLeer.size > 99) "99+" else "${sinLeer.size}") }
-                    }) { Icon(Icons.Default.Notifications, "Notificaciones", tint = Color.White) }
+                    }) { Icon(Icons.Default.Notifications, tr("Notificaciones"), tint = Color.White) }
                 }
-                IconButton(onClick = alAjustes) { Icon(Icons.Default.Settings, "Ajustes", tint = Color.White) }
+                IconButton(onClick = alAjustes) { Icon(Icons.Default.Settings, tr("Ajustes"), tint = Color.White) }
             },
             pie = {
                 NavInferior(
-                    listOf(Triple("Marcaje", Icons.Default.PunchClock, 0), Triple("Historial", Icons.Default.History, 1), Triple("Justificar", Icons.Default.Description, 2)),
+                    listOf(Triple(tr("Marcaje"), Icons.Default.PunchClock, 0), Triple(tr("Historial"), Icons.Default.History, 1), Triple(tr("Justificar"), Icons.Default.Description, 2)),
                     pestana, { pestana = it }
                 )
             }
@@ -221,8 +248,8 @@ fun ColaboradorScreen(
             infoVip.mensaje?.let { BannerVip(it, alVerVip, if (infoVip.cerrable) alCerrarBanner else null) }
             if (ui.usuario == null || ui.empresa == null) { Cargando(); return@MarcoPantalla }
             when (pestana) {
-                0 -> PestanaMarcaje(vm, ui, infoVip.bloqueado, alJustificar = { pestana = 2 }) { verificando = it }
-                1 -> PestanaHistorial(vm, ui)
+                0 -> PestanaMarcaje(vm, ui, infoVip.bloqueado, premium, alVerVip, alJustificar = { pestana = 2 }) { verificando = it }
+                1 -> PestanaHistorial(vm, ui, premium)
                 else -> PestanaJustificar(vm, ui)
             }
         }
@@ -231,7 +258,9 @@ fun ColaboradorScreen(
 }
 
 @Composable
-private fun PestanaMarcaje(vm: ColaboradorViewModel, ui: UiColaborador, bloqueado: Boolean, alJustificar: () -> Unit, pedirRostro: (TipoMarcaje) -> Unit) {
+private fun PestanaMarcaje(vm: ColaboradorViewModel, ui: UiColaborador, bloqueado: Boolean, premium: Boolean, alVerVip: () -> Unit, alJustificar: () -> Unit, pedirRostro: (TipoMarcaje) -> Unit) {
+    val pagos by vm.pagos.collectAsStateWithLifecycle()
+    val porCobrar by vm.porCobrar.collectAsStateWithLifecycle()
     val incidencias by vm.incidencias.collectAsStateWithLifecycle()
     val porJustificar = incidencias.count { it.estado == com.juanreyna.registrotiempo.domain.model.EstadoIncidencia.POR_JUSTIFICAR }
     val ubic by vm.ultimaUbicacion.collectAsStateWithLifecycle()
@@ -265,10 +294,14 @@ private fun PestanaMarcaje(vm: ColaboradorViewModel, ui: UiColaborador, bloquead
     val pagoHoy = brutoHoy - totalDescHoy
 
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Pagos registrados por el empleador que aún no confirma (Premium)
+        if (premium) pagos.filter { it.estado == com.juanreyna.registrotiempo.domain.model.EstadoPago.PENDIENTE }.forEach { p ->
+            com.juanreyna.registrotiempo.ui.pagos.AvisoPagoPorConfirmar(p, ui.empresa!!.moneda.simbolo) { ok, obs -> vm.responderPago(p, ok, obs) }
+        }
         if (porJustificar > 0) AvisoIncidencias(porJustificar, alJustificar)
         if (!diaLaborable && ui.marcajesHoy.isEmpty()) TarjetaAviso(
-            Icons.Default.EventBusy, "Hoy no es día laborable",
-            "Tu horario es ${ui.usuario.horario.diasTexto()}. Si te toca trabajar hoy, pide a tu administrador que habilite este día.", Ambar
+            Icons.Default.EventBusy, tr("Hoy no es día laborable"),
+            tr("Tu horario es {0}. Si te toca trabajar hoy, pide a tu administrador que habilite este día.", ui.usuario.horario.diasTexto()), Ambar
         )
         // Recuadro "Selfie de Validación"
         Box(
@@ -276,7 +309,7 @@ private fun PestanaMarcaje(vm: ColaboradorViewModel, ui: UiColaborador, bloquead
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Selfie de Validación", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge)
+                Text(tr("Selfie de Validación"), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(8.dp))
                 Box(
                     Modifier.size(84.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.08f)),
@@ -284,58 +317,58 @@ private fun PestanaMarcaje(vm: ColaboradorViewModel, ui: UiColaborador, bloquead
                 ) { Icon(Icons.Default.Face, null, tint = Color(0xFF8FD3D0), modifier = Modifier.size(64.dp)) }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Al ingresar y al volver del descanso\nLa foto no se guarda",
+                    tr("Al ingresar y al volver del descanso\nLa foto no se guarda"),
                     color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center
                 )
             }
         }
         if (procesando) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Teal)
 
-        BotonPill("Ingreso", { pedir(TipoMarcaje.INGRESO) }, color = VerdeIngreso, enabled = activo(TipoMarcaje.INGRESO), alto = 56.dp)
+        BotonPill(tr("Ingreso"), { pedir(TipoMarcaje.INGRESO) }, color = VerdeIngreso, enabled = activo(TipoMarcaje.INGRESO), alto = 56.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BotonPillContorno("Inicio Descanso", { pedir(TipoMarcaje.INICIO_DESCANSO) }, Modifier.weight(1f), color = AzulDescanso, enabled = activo(TipoMarcaje.INICIO_DESCANSO))
-            BotonPillContorno("Fin Descanso", { pedir(TipoMarcaje.FIN_DESCANSO) }, Modifier.weight(1f), color = AzulDescanso, enabled = activo(TipoMarcaje.FIN_DESCANSO))
+            BotonPillContorno(tr("Inicio Descanso"), { pedir(TipoMarcaje.INICIO_DESCANSO) }, Modifier.weight(1f), color = AzulDescanso, enabled = activo(TipoMarcaje.INICIO_DESCANSO))
+            BotonPillContorno(tr("Fin Descanso"), { pedir(TipoMarcaje.FIN_DESCANSO) }, Modifier.weight(1f), color = AzulDescanso, enabled = activo(TipoMarcaje.FIN_DESCANSO))
         }
         // Permiso a SS.HH.: pausa el tiempo pagado; el mismo botón marca el regreso
         if (resumenHoy.enSSHH) {
             val min = ((ui.ahora - (resumenHoy.inicioSSHHMillis ?: ui.ahora)) / 60_000).coerceAtLeast(0)
             BotonPill(
-                "Regresé de SS.HH. · %d min".format(min), { pedir(TipoMarcaje.FIN_SSHH) },
+                tr("Regresé de SS.HH. · %d min").format(min), { pedir(TipoMarcaje.FIN_SSHH) },
                 color = MoradoSSHH, enabled = activo(TipoMarcaje.FIN_SSHH), alto = 52.dp
             )
             Text(
-                "Tu tiempo está en pausa desde las ${Fechas.horaCorta(resumenHoy.inicioSSHHMillis)}. Toca el botón al regresar para que vuelva a correr.",
+                tr("Tu tiempo está en pausa desde las {0}. Toca el botón al regresar para que vuelva a correr.", Fechas.horaCorta(resumenHoy.inicioSSHHMillis)),
                 color = MoradoSSHH, style = MaterialTheme.typography.bodySmall
             )
         } else if (empresa.sshhHabilitado) {
             BotonPillContorno(
-                "Ir a SS.HH. (pausa)", { pedir(TipoMarcaje.INICIO_SSHH) }, Modifier.fillMaxWidth(), color = MoradoSSHH,
+                tr("Ir a SS.HH. (pausa)"), { pedir(TipoMarcaje.INICIO_SSHH) }, Modifier.fillMaxWidth(), color = MoradoSSHH,
                 enabled = activo(TipoMarcaje.INICIO_SSHH), icono = Icons.Default.Wc,
-                extra = if (resumenHoy.minutosSSHH > 0) "${resumenHoy.minutosSSHH} min hoy" else null
+                extra = if (resumenHoy.minutosSSHH > 0) tr("{0} min hoy", resumenHoy.minutosSSHH) else null
             )
         }
         BotonPillContorno(
-            "Salida", { pedir(TipoMarcaje.SALIDA) }, Modifier.fillMaxWidth(), color = Rojo, enabled = activo(TipoMarcaje.SALIDA),
-            icono = Icons.AutoMirrored.Filled.Logout, extra = "%d:%02d hrs".format(resumenHoy.minutosEfectivos / 60, resumenHoy.minutosEfectivos % 60)
+            tr("Salida"), { pedir(TipoMarcaje.SALIDA) }, Modifier.fillMaxWidth(), color = Rojo, enabled = activo(TipoMarcaje.SALIDA),
+            icono = Icons.AutoMirrored.Filled.Logout, extra = tr("%d:%02d hrs").format(resumenHoy.minutosEfectivos / 60, resumenHoy.minutosEfectivos % 60)
         )
-        if (bloqueado) Text("Marcajes bloqueados hasta activar el plan VIP. Tu historial sigue disponible.", color = Rojo, style = MaterialTheme.typography.bodySmall)
+        if (bloqueado) Text(tr("Marcajes bloqueados hasta activar el plan Premium. Tu historial sigue disponible."), color = Rojo, style = MaterialTheme.typography.bodySmall)
 
         // Hora y ubicación
         Seccion(borde = Borde) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(Fechas.horaCorta(ui.ahora), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = AzulMarino)
-                    Text("Hora oficial del servidor al marcar", style = MaterialTheme.typography.labelSmall, color = TextoSecundario)
+                    Text(tr("Hora oficial del servidor al marcar"), style = MaterialTheme.typography.labelSmall, color = TextoSecundario)
                 }
-                IconButton(onClick = { pedir(null) }) { Icon(Icons.Default.LocationOn, "Actualizar ubicación", tint = Teal) }
+                IconButton(onClick = { pedir(null) }) { Icon(Icons.Default.LocationOn, tr("Actualizar ubicación"), tint = Teal) }
             }
             when (val u = ubic) {
                 is ResultadoUbicacion.Valida -> if (u.dentro)
-                    Semaforo(VerdeEsmeralda, "Ubicación: ${empresa.geocerca.nombre} (Dentro del rango)", "a ${u.distanciaMetros.toInt()} m del centro · radio ${empresa.geocerca.radioMetros.toInt()} m", Icons.Default.LocationOn)
-                else Semaforo(Rojo, "Fuera de rango: ${empresa.geocerca.nombre}", "a ${u.distanciaMetros.toInt()} m del centro · radio ${empresa.geocerca.radioMetros.toInt()} m", Icons.Default.LocationOn)
-                ResultadoUbicacion.GpsFalso -> Semaforo(Rojo, "Ubicación simulada detectada", "Desactiva apps de GPS falso para poder marcar", Icons.Default.ErrorOutline)
-                ResultadoUbicacion.SinSenal -> Semaforo(Ambar, "Sin señal GPS", "Activa la ubicación del dispositivo", Icons.Default.LocationOn)
-                null -> Semaforo(Ambar, "Verificando ubicación…", icono = Icons.Default.LocationOn)
+                    Semaforo(VerdeEsmeralda, tr("Ubicación: {0} (Dentro del rango)", empresa.geocerca.nombre), tr("a {0} m del centro · radio {1} m", u.distanciaMetros.toInt(), empresa.geocerca.radioMetros.toInt()), Icons.Default.LocationOn)
+                else Semaforo(Rojo, tr("Fuera de rango: {0}", empresa.geocerca.nombre), tr("a {0} m del centro · radio {1} m", u.distanciaMetros.toInt(), empresa.geocerca.radioMetros.toInt()), Icons.Default.LocationOn)
+                ResultadoUbicacion.GpsFalso -> Semaforo(Rojo, tr("Ubicación simulada detectada"), tr("Desactiva apps de GPS falso para poder marcar"), Icons.Default.ErrorOutline)
+                ResultadoUbicacion.SinSenal -> Semaforo(Ambar, tr("Sin señal GPS"), tr("Activa la ubicación del dispositivo"), Icons.Default.LocationOn)
+                null -> Semaforo(Ambar, tr("Verificando ubicación…"), icono = Icons.Default.LocationOn)
             }
         }
 
@@ -344,50 +377,52 @@ private fun PestanaMarcaje(vm: ColaboradorViewModel, ui: UiColaborador, bloquead
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Teal).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("Total acumulado hoy:", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(tr("Total acumulado hoy:"), color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(dinero(mon, pagoHoy), color = Color.White, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
                 if (totalDescHoy > 0) Text(
-                    "${dinero(mon, brutoHoy)} ganado − ${dinero(mon, totalDescHoy)} de descuento",
+                    tr("{0} ganado − {1} de descuento", dinero(mon, brutoHoy), dinero(mon, totalDescHoy)),
                     color = Color.White, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     when {
-                        cfg.modo == ModoPago.SIMPLE -> "(${dinero(mon, valorHora)} por hora${if (totalDescHoy > 0) "" else ", sin descuentos"})"
-                        cfg.pagoPorHora -> "(bruto, ${dinero(mon, valorHora)} por hora)"
-                        else -> "(bruto, ${dinero(mon, valorHora)} por hora = sueldo ÷ 240)"
+                        cfg.modo == ModoPago.SIMPLE -> tr("({0} por hora{1})", dinero(mon, valorHora), if (totalDescHoy > 0) "" else tr(", sin descuentos"))
+                        cfg.pagoPorHora -> tr("(bruto, {0} por hora)", dinero(mon, valorHora))
+                        else -> tr("(bruto, {0} por hora = sueldo ÷ 240)", dinero(mon, valorHora))
                     },
                     color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall
                 )
             }
         }
+        com.juanreyna.registrotiempo.ui.pagos.AvisoPruebaColaborador(empresa)
+        com.juanreyna.registrotiempo.ui.pagos.TarjetaPorCobrar(porCobrar, mon, premium, alVerVip)
         TarjetaDosMetricas(
-            "Horas de Hoy", "%.1fh".format(resumenHoy.horasEfectivas),
-            if (cfg.modo == ModoPago.SIMPLE) "Pago del Día" else "Bruto del Día", dinero(mon, pagoHoy)
+            tr("Horas de Hoy"), "%.1fh".format(resumenHoy.horasEfectivas),
+            if (cfg.modo == ModoPago.SIMPLE) tr("Pago del Día") else tr("Bruto del Día"), dinero(mon, pagoHoy)
         )
         ui.resumenMes?.let { r ->
             Seccion(borde = Borde) {
                 if (cfg.modo == ModoPago.AVANZADO) {
-                    FilaDato("Horas del mes", "%.1f h".format(r.horasTotales))
-                    FilaDato("Ganado por horas (bruto)", dinero(mon, ReporteCostos.construir(listOf(r)).first().pagadoPorDias))
+                    FilaDato(tr("Horas del mes"), tr("%.1f h").format(r.horasTotales))
+                    FilaDato(tr("Ganado por horas (bruto)"), dinero(mon, ReporteCostos.construir(listOf(r)).first().pagadoPorDias))
                 }
                 FilaDato(
-                    if (cfg.modo == ModoPago.SIMPLE) "Acumulado del mes (${"%.1f".format(r.horasTotales)} h)" else "Neto proyectado del mes",
+                    if (cfg.modo == ModoPago.SIMPLE) tr("Acumulado del mes ({0} h)", "%.1f".format(r.horasTotales)) else tr("Neto proyectado del mes"),
                     dinero(mon, r.boleta.netoAPagar), destacado = true, colorValor = Teal
                 )
                 if (cfg.modo == ModoPago.AVANZADO) Text(
-                    if (cfg.pagoPorHora) "Horas trabajadas × tarifa + extras, con descuentos de ley (ver Historial → Boleta)."
-                    else "Sueldo mensual completo menos faltas y tardanzas, con descuentos de ley (ver Historial → Boleta).",
+                    if (cfg.pagoPorHora) tr("Horas trabajadas × tarifa + extras, con descuentos de ley (ver Historial → Boleta).")
+                    else tr("Sueldo mensual completo menos faltas y tardanzas, con descuentos de ley (ver Historial → Boleta)."),
                     style = MaterialTheme.typography.bodySmall, color = TextoSecundario
                 )
             }
         }
         if (ui.marcajesHoy.isNotEmpty()) {
-            TituloSeccion("Marcajes de hoy")
+            TituloSeccion(tr("Marcajes de hoy"))
             Seccion(borde = Borde) {
                 ui.marcajesHoy.forEach { m ->
                     FilaDato(
-                        m.tipo.etiqueta + (if (m.validacionFacial && m.tipo.requiereRostro) " · rostro ✓" else "") + (if (m.registradoPorAdmin) " · registrada por el empleador" else ""),
-                        "${Fechas.horaCorta(m.timestampMillis)} · ${m.distanciaMetros.toInt()} m",
+                        m.tipo.etiqueta + (if (m.validacionFacial && m.tipo.requiereRostro) tr(" · rostro ✓") else "") + (if (m.registradoPorAdmin) tr(" · registrada por el empleador") else ""),
+                        tr("{0} · {1} m", Fechas.horaCorta(m.timestampMillis), m.distanciaMetros.toInt()),
                         colorValor = if (m.dentroGeocerca) Color.Unspecified else Rojo
                     )
                 }
@@ -397,7 +432,8 @@ private fun PestanaMarcaje(vm: ColaboradorViewModel, ui: UiColaborador, bloquead
 }
 
 @Composable
-private fun PestanaHistorial(vm: ColaboradorViewModel, ui: UiColaborador) {
+private fun PestanaHistorial(vm: ColaboradorViewModel, ui: UiColaborador, premium: Boolean) {
+    val pagos by vm.pagos.collectAsStateWithLifecycle()
     val mes by vm.mesSeleccionado.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -416,19 +452,25 @@ private fun PestanaHistorial(vm: ColaboradorViewModel, ui: UiColaborador) {
                     Modifier.weight(1f).clip(RoundedCornerShape(50)).background(Color.White).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { vm.cambiarMes(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mes anterior") }
+                    IconButton(onClick = { vm.cambiarMes(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("Mes anterior")) }
                     Text(Fechas.etiquetaMes(mes), Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
-                    IconButton(onClick = { vm.cambiarMes(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mes siguiente") }
+                    IconButton(onClick = { vm.cambiarMes(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Mes siguiente")) }
                 }
                 Spacer(Modifier.width(12.dp))
                 FilledIconButton(
                     onClick = { descargar() }, modifier = Modifier.size(48.dp),
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = AzulMarino)
-                ) { Icon(Icons.Default.Download, "Descargar boleta PDF", tint = Color.White) }
+                ) { Icon(Icons.Default.Download, tr("Descargar boleta PDF"), tint = Color.White) }
             }
         }
         if (r == null) { item { Cargando() }; return@LazyColumn }
-        item { TituloSeccion("Días trabajados") }
+        if (premium && pagos.isNotEmpty()) {
+            item { TituloSeccion(tr("Mis pagos recibidos")) }
+            items(pagos.take(12), key = { "pago_" + it.id }) { p ->
+                com.juanreyna.registrotiempo.ui.pagos.TarjetaMiPago(p, mon) { vm.compartirConstancia(p) }
+            }
+        }
+        item { TituloSeccion(tr("Días trabajados")) }
         items(r.dias.reversed()) { d ->
             val (ds, dn, mm) = Fechas.partesFecha(d.fecha)
             val valorHora = r.usuario.configPago.valorHora
@@ -438,61 +480,63 @@ private fun PestanaHistorial(vm: ColaboradorViewModel, ui: UiColaborador) {
                     InsigniaFecha(ds, dn, mm)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("%dh %02dm".format(d.minutosEfectivos / 60, d.minutosEfectivos % 60), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(tr("%dh %02dm").format(d.minutosEfectivos / 60, d.minutosEfectivos % 60), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text("${Fechas.horaCorta(d.ingreso)} - ${Fechas.horaCorta(d.salida)}", style = MaterialTheme.typography.bodySmall)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Pago: ${dinero(mon, d.minutosEfectivos / 60.0 * valorHora - descDia.sumOf { it.monto })}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                            when {
-                                d.fueraRango -> ChipSimple("Fuera de geocerca", Rojo)
-                                d.minutosEfectivos < 300 && !d.tardanza && d.minutosExtra == 0L && d.minutosExcesoDescanso == 0L -> ChipSimple("Medio día", TextoSecundario)
-                                d.validacionFacial && !d.tardanza && d.minutosExtra == 0L && d.minutosExcesoDescanso == 0L -> ChipSimple("✓ Validado", VerdeEsmeralda)
-                            }
-                        }
-                        if (d.tardanza || d.minutosExtra > 0 || d.minutosExcesoDescanso > 0) Row(
-                            Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Text(tr("Pago: {0}", dinero(mon, d.minutosEfectivos / 60.0 * valorHora - descDia.sumOf { it.monto })), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        // Las etiquetas saltan de línea si no caben (antes se aplastaban y dejaban la tarjeta muy alta)
+                        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                        androidx.compose.foundation.layout.FlowRow(
+                            Modifier.padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            if (d.tardanza) ChipSimple("Tardanza ${d.minutosTarde} min", Ambar)
-                            if (d.minutosExcesoDescanso > 0) ChipSimple("Exceso desc. ${d.minutosExcesoDescanso} min", Rojo)
-                            if (d.minutosExtra > 0) ChipSimple("Extra ${Fechas.duracion(d.minutosExtra)}", Teal)
+                            when {
+                                d.fueraRango -> ChipSimple(tr("Fuera de geocerca"), Rojo)
+                                d.minutosEfectivos < 300 && !d.tardanza && d.minutosExtra == 0L && d.minutosExcesoDescanso == 0L -> ChipSimple(tr("Medio día"), TextoSecundario)
+                                d.validacionFacial && !d.tardanza && d.minutosExtra == 0L && d.minutosExcesoDescanso == 0L -> ChipSimple(tr("✓ Validado"), VerdeEsmeralda)
+                            }
+                            if (d.tardanza) ChipSimple(tr("Tardanza {0} min", d.minutosTarde), Ambar)
+                            if (d.minutosExcesoDescanso > 0) ChipSimple(tr("Exceso desc. {0} min", d.minutosExcesoDescanso), Rojo)
+                            if (d.minutosExtra > 0) ChipSimple(tr("Extra {0}", Fechas.duracion(d.minutosExtra)), Teal)
                         }
 
                     }
                 }
             }
         }
-        if (r.dias.isEmpty()) item { TextoCentrado("Sin registros en este mes.") }
+        if (r.dias.isEmpty()) item { TextoCentrado(tr("Sin registros en este mes.")) }
 
         item {
             val b = r.boleta
-            Seccion("Mi Boleta de Pago — ${Fechas.etiquetaMes(mes)}", borde = Borde) {
+            Seccion(tr("Mi Boleta de Pago — {0}", Fechas.etiquetaMes(mes)), borde = Borde) {
                 Text(
-                    if (b.modo == ModoPago.SIMPLE) "Modo Simple (pago directo por hora)" else "Modo Avanzado (Perú) · ${r.usuario.configPago.regimen.etiqueta}",
+                    if (b.modo == ModoPago.SIMPLE) tr("Modo Simple (pago directo por hora)") else tr("Modo Avanzado (Perú) · {0}", r.usuario.configPago.regimen.etiqueta),
                     fontWeight = FontWeight.SemiBold
                 )
-                Text("Ingresos", fontWeight = FontWeight.Bold, color = AzulMarino)
+                Text(tr("Ingresos"), fontWeight = FontWeight.Bold, color = AzulMarino)
                 b.ingresos.forEach { FilaDato(it.concepto, dinero(mon, it.monto)) }
-                FilaDato("Total Bruto", dinero(mon, b.totalIngresos), destacado = true)
+                FilaDato(tr("Total Bruto"), dinero(mon, b.totalIngresos), destacado = true)
                 if (b.descuentos.isNotEmpty()) {
                     HorizontalDivider(color = Borde)
-                    Text("Descuentos", fontWeight = FontWeight.Bold, color = AzulMarino)
+                    Text(tr("Descuentos"), fontWeight = FontWeight.Bold, color = AzulMarino)
                     b.descuentos.forEach { FilaDato(it.concepto, "- ${dinero(mon, it.monto)}", colorValor = Rojo) }
-                    FilaDato("Total Descuentos", dinero(mon, b.totalDescuentos), destacado = true)
+                    FilaDato(tr("Total Descuentos"), dinero(mon, b.totalDescuentos), destacado = true)
                 }
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(TealClaro).padding(14.dp),
                     horizontalArrangement = Arrangement.Center
-                ) { Text("Neto a Recibir: ${dinero(mon, b.netoAPagar)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = AzulMarino) }
+                ) { Text(tr("Neto a Recibir: {0}", dinero(mon, b.netoAPagar)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = AzulMarino) }
                 if (b.aportesEmpleador.isNotEmpty() || b.provisiones.isNotEmpty()) {
-                    Text("Aportes Empleador y Beneficios", fontWeight = FontWeight.Bold, color = AzulMarino)
+                    Text(tr("Aportes Empleador y Beneficios"), fontWeight = FontWeight.Bold, color = AzulMarino)
                     (b.aportesEmpleador + b.provisiones).forEach { FilaDato(it.concepto, dinero(mon, it.monto)) }
                 }
-                BotonPill("Descargar Boleta PDF", { descargar() }, icono = Icons.Default.Download)
+                BotonPill(tr("Descargar Boleta PDF"), { descargar() }, icono = Icons.Default.Download)
             }
         }
         item {
             Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                FilaDato("Días trabajados:", "${r.dias.size}", destacado = true)
-                FilaDato("Total acumulado estimado:", dinero(mon, r.boleta.netoAPagar), destacado = true)
+                FilaDato(tr("Días trabajados:"), "${r.dias.size}", destacado = true)
+                FilaDato(tr("Total acumulado estimado:"), dinero(mon, r.boleta.netoAPagar), destacado = true)
             }
         }
     }
@@ -508,10 +552,10 @@ private fun NotificacionesDescuento(
 ) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = alCerrar,
-        title = { Text("Notificaciones", fontWeight = FontWeight.Bold, color = AzulMarino) },
+        title = { Text(tr("Notificaciones"), fontWeight = FontWeight.Bold, color = AzulMarino) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (sinLeer.isEmpty()) Text("No tienes notificaciones nuevas.", color = TextoSecundario)
+                if (sinLeer.isEmpty()) Text(tr("No tienes notificaciones nuevas."), color = TextoSecundario)
                 sinLeer.forEach { d ->
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(RojoTinte).padding(start = 14.dp, top = 12.dp, end = 6.dp, bottom = 4.dp)
@@ -520,13 +564,13 @@ private fun NotificacionesDescuento(
                             Icon(Icons.Default.MoneyOff, null, tint = Rojo, modifier = Modifier.padding(top = 2.dp).size(22.dp))
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("Se aplicó un descuento de ${dinero(mon, d.monto)}", fontWeight = FontWeight.Bold, color = Color(0xFF7A1F1C))
+                                Text(tr("Se aplicó un descuento de {0}", dinero(mon, d.monto)), fontWeight = FontWeight.Bold, color = Color(0xFF7A1F1C))
                                 Text("${d.concepto} · ${Fechas.fechaCorta(d.fecha)}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                                 if (d.motivo.isNotBlank()) Text(d.motivo, style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
                             }
                         }
                         androidx.compose.material3.TextButton(onClick = { alMarcarLeido(d) }, modifier = Modifier.align(Alignment.End)) {
-                            Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Marcar como leído")
+                            Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Marcar como leído"))
                         }
                     }
                 }
@@ -534,9 +578,9 @@ private fun NotificacionesDescuento(
         },
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = if (sinLeer.size > 1) alMarcarTodo else alCerrar) {
-                Text(if (sinLeer.size > 1) "Marcar todas como leídas" else "Cerrar")
+                Text(if (sinLeer.size > 1) tr("Marcar todas como leídas") else tr("Cerrar"))
             }
         },
-        dismissButton = if (sinLeer.size > 1) ({ androidx.compose.material3.TextButton(onClick = alCerrar) { Text("Cerrar") } }) else null
+        dismissButton = if (sinLeer.size > 1) ({ androidx.compose.material3.TextButton(onClick = alCerrar) { Text(tr("Cerrar")) } }) else null
     )
 }

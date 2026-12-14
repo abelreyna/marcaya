@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.data.repository
 
+import com.juanreyna.registrotiempo.util.tr
+
 import com.juanreyna.registrotiempo.domain.model.Turno
 import com.juanreyna.registrotiempo.domain.model.TipoDocumento
 import com.google.firebase.Timestamp
@@ -138,8 +140,12 @@ fun DocumentSnapshot.aEmpresa(): Empresa {
         razonSocial = s("razonSocial"),
         horarioPredeterminado = get("horarioPredeterminado")?.let { horarioDeMapa(it) },
         sshhHabilitado = getBoolean("sshhHabilitado") ?: false,
+        premiumHastaMillis = getTimestamp("premiumHasta")?.toDate()?.time ?: 0L,
+        frecuenciaPago = enumDe(get("frecuenciaPago"), com.juanreyna.registrotiempo.domain.model.FrecuenciaPago.MENSUAL),
+        diaPago = (get("diaPago") as? Number)?.toInt() ?: 31,
+        pruebaPremiumHastaMillis = getTimestamp("pruebaPremiumHasta")?.toDate()?.time ?: 0L,
         geocerca = if (g == null) Geocerca() else Geocerca(
-            nombre = g["nombre"] as? String ?: "Sede principal",
+            nombre = g["nombre"] as? String ?: tr("Sede principal"),
             latitud = (g["latitud"] as? Number)?.toDouble() ?: 0.0,
             longitud = (g["longitud"] as? Number)?.toDouble() ?: 0.0,
             radioMetros = (g["radioMetros"] as? Number)?.toDouble() ?: 100.0
@@ -193,6 +199,28 @@ fun DocumentSnapshot.aDescuento() = Descuento(
     fecha = s("fecha"),
     mes = s("mes"),
     creadoMillis = getTimestamp("creado", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time
+)
+
+fun DocumentSnapshot.aPago() = com.juanreyna.registrotiempo.domain.model.Pago(
+    id = id,
+    adminId = s("adminId"),
+    colaboradorId = s("colaboradorId"),
+    colaboradorNombre = s("colaboradorNombre"),
+    desde = s("desde"),
+    hasta = s("hasta"),
+    dias = (get("dias") as? Number)?.toInt() ?: 0,
+    minutos = (get("minutos") as? Number)?.toLong() ?: 0L,
+    bruto = (get("bruto") as? Number)?.toDouble() ?: 0.0,
+    descuentos = (get("descuentos") as? Number)?.toDouble() ?: 0.0,
+    calculado = (get("calculado") as? Number)?.toDouble() ?: 0.0,
+    monto = (get("monto") as? Number)?.toDouble() ?: 0.0,
+    metodo = enumDe(get("metodo"), com.juanreyna.registrotiempo.domain.model.MetodoPago.EFECTIVO),
+    referencia = s("referencia"),
+    nota = s("nota"),
+    estado = enumDe(get("estado"), com.juanreyna.registrotiempo.domain.model.EstadoPago.PENDIENTE),
+    observacion = s("observacion"),
+    creadoMillis = getTimestamp("creado", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time,
+    respondidoMillis = getTimestamp("respondido", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time
 )
 
 /** Copia de un colaborador que dejó la empresa (desvinculado o cuenta eliminada): se conserva para los reportes. */

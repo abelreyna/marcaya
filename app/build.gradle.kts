@@ -27,8 +27,8 @@ android {
         applicationId = "com.juanreyna.registrotiempo"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.0.2"
+        versionCode = 5
+        versionName = "1.0.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
 
@@ -123,6 +123,8 @@ dependencies {
 
     // Biometría facial efímera
     implementation(libs.mlkit.face)
+    implementation(libs.litert)
+    implementation(libs.billing)
     implementation(libs.camerax.core)
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)

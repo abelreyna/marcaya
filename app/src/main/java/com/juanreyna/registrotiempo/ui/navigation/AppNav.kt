@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.navigation
 
+import com.juanreyna.registrotiempo.util.tr
+
 import com.juanreyna.registrotiempo.ui.login.SinEmpresaScreen
 import android.app.Activity
 import androidx.activity.compose.BackHandler
@@ -48,8 +50,8 @@ private fun rutaDe(d: Destino) = when (d) {
 
 private fun infoVip(e: EstadoSesion) = InfoVip(
     mensaje = when (e.acceso) {
-        AccessStatus.EXPIRING_SOON -> if (e.diasRestantes > 0) "Tu periodo gratuito vence en ${e.diasRestantes} días. ${e.vipConfig.promoMessage}" else e.vipConfig.promoMessage
-        AccessStatus.BLOCKED_NEED_VIP -> "Periodo gratuito finalizado. Activa VIP para seguir marcando."
+        AccessStatus.EXPIRING_SOON -> if (e.diasRestantes > 0) tr("Tu periodo gratuito vence en {0} días. {1}", e.diasRestantes, e.vipConfig.promoMessage) else e.vipConfig.promoMessage
+        AccessStatus.BLOCKED_NEED_VIP -> tr("Periodo gratuito finalizado. Activa Premium para seguir marcando.")
         else -> null
     }?.takeIf { !(e.bannerCerrado && e.acceso == AccessStatus.EXPIRING_SOON) },
     bloqueado = e.acceso == AccessStatus.BLOCKED_NEED_VIP,
@@ -127,7 +129,7 @@ fun AppNav(sesion: SesionViewModel = hiltViewModel()) {
         composable("guia") { GuiaUsoScreen(esAdmin, alVolver = { nav.popBackStack() }, alVerRecorrido = { recorrido = true }) }
         composable("acerca") { AcercaDeScreen { nav.popBackStack() } }
         composable("vip") {
-            VipScreen(estado.vipConfig, estado.diasRestantes, estado.acceso == AccessStatus.BLOCKED_NEED_VIP) { nav.popBackStack() }
+            VipScreen(uidPrincipal, estado.vipConfig, estado.diasRestantes, estado.acceso == AccessStatus.BLOCKED_NEED_VIP, { nav.popBackStack() })
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.admin
 
+import com.juanreyna.registrotiempo.util.tr
+
 import com.juanreyna.registrotiempo.domain.model.Turno
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.aspectRatio
@@ -65,22 +67,22 @@ import com.juanreyna.registrotiempo.util.Fechas
 
 /** Texto corto de un horario: "08:00–17:00 · desc. 13:00–14:00 · tol. 5 min". */
 internal fun Horario.resumen() =
-    if (porDia) "Por día: ${porDiaTexto()} · tol. $toleranciaMin min"
-    else "$entrada–$salida · desc. $inicioDescanso–$finDescanso · tol. $toleranciaMin min · ${diasTexto()}"
+    if (porDia) tr("Por día: {0} · tol. {1} min", porDiaTexto(), toleranciaMin)
+    else tr("{0}–{1} · desc. {2}–{3} · tol. {4} min · {5}", entrada, salida, inicioDescanso, finDescanso, toleranciaMin, diasTexto())
 
-private val NOMBRES_DIA = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+private val NOMBRES_DIA = listOf(tr("Lunes"), tr("Martes"), tr("Miércoles"), tr("Jueves"), tr("Viernes"), tr("Sábado"), tr("Domingo"))
 
 /** Horas de cada día laborable: [("Lun", "08:00–13:00"), ("Mar", "14:00–19:00 · desc. 16:00–16:30")…]. */
 internal fun Horario.horasPorDia(): List<Pair<String, String>> = diasLaborables.sorted().map { d ->
     val h = delDia(d)
-    NOMBRES_DIA[d - 1].take(3) to ("${h.entrada}–${h.salida}" + if (h.minutosDescansoProgramado > 0) " · desc. ${h.inicioDescanso}–${h.finDescanso}" else " · sin descanso")
+    NOMBRES_DIA[d - 1].take(3) to ("${h.entrada}–${h.salida}" + if (h.minutosDescansoProgramado > 0) tr(" · desc. {0}–{1}", h.inicioDescanso, h.finDescanso) else tr(" · sin descanso"))
 }
 
 /** "Lun 08:00–13:00, Mar 14:00–19:00…". */
 internal fun Horario.porDiaTexto(): String = diasLaborables.sorted().joinToString(", ") { d -> delDia(d).let { "${NOMBRES_DIA[d - 1].take(3)} ${it.entrada}–${it.salida}" } }
 
 /** Horas de entrada y salida para mostrar en listas. */
-internal fun Horario.horasTexto(): String = if (porDia) "Varía por día" else "$entrada–$salida"
+internal fun Horario.horasTexto(): String = if (porDia) tr("Varía por día") else "${entrada}–${salida}"
 
 /**
  * Interruptor "Horario distinto según el día" y, si está activo, las horas de cada día laborable
@@ -90,9 +92,9 @@ internal fun Horario.horasTexto(): String = if (porDia) "Varía por día" else "
 internal fun EditorTurnos(horario: Horario, alCambiar: (Horario) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Horario distinto según el día", fontWeight = FontWeight.SemiBold)
+            Text(tr("Horario distinto según el día"), fontWeight = FontWeight.SemiBold)
             Text(
-                if (horario.porDia) "Cada día laborable tiene sus propias horas." else "Todos los días laborables usan las mismas horas.",
+                if (horario.porDia) tr("Cada día laborable tiene sus propias horas.") else tr("Todos los días laborables usan las mismas horas."),
                 style = MaterialTheme.typography.bodySmall, color = TextoSecundario
             )
         }
@@ -120,19 +122,19 @@ internal fun EditorTurnos(horario: Horario, alCambiar: (Horario) -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(NOMBRES_DIA[dia - 1], Modifier.weight(1f), fontWeight = FontWeight.Bold, color = AzulMarino)
                 Text(
-                    if (jornada > 0) "Jornada ${Fechas.duracion(jornada.toLong())}" else "Revisa las horas",
+                    if (jornada > 0) tr("Jornada {0}", Fechas.duracion(jornada.toLong())) else tr("Revisa las horas"),
                     style = MaterialTheme.typography.bodySmall, color = if (jornada > 0) TextoSecundario else Rojo
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CampoHora("Entrada", t.entrada, Modifier.weight(1f)) { poner(t.copy(entrada = it)) }
-                CampoHora("Salida", t.salida, Modifier.weight(1f)) {
+                CampoHora(tr("Entrada"), t.entrada, Modifier.weight(1f)) { poner(t.copy(entrada = it)) }
+                CampoHora(tr("Salida"), t.salida, Modifier.weight(1f)) {
                     // Sin descanso, el descanso sigue a la salida para seguir en cero
                     poner(if (t.tieneDescanso) t.copy(salida = it) else t.copy(salida = it, inicioDescanso = it, finDescanso = it))
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Descanso", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(tr("Descanso"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 Switch(
                     t.tieneDescanso,
                     { on ->
@@ -147,8 +149,8 @@ internal fun EditorTurnos(horario: Horario, alCambiar: (Horario) -> Unit) {
                 )
             }
             if (t.tieneDescanso) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CampoHora("Inicio descanso", t.inicioDescanso, Modifier.weight(1f)) { poner(t.copy(inicioDescanso = it)) }
-                CampoHora("Fin descanso", t.finDescanso, Modifier.weight(1f)) { poner(t.copy(finDescanso = it)) }
+                CampoHora(tr("Inicio descanso"), t.inicioDescanso, Modifier.weight(1f)) { poner(t.copy(inicioDescanso = it)) }
+                CampoHora(tr("Fin descanso"), t.finDescanso, Modifier.weight(1f)) { poner(t.copy(finDescanso = it)) }
             }
         }
     }
@@ -162,7 +164,7 @@ internal fun Horario.minutosSemana(): Long = diasLaborables.sumOf { delDia(it).m
 
 /** "Lun–Sáb", "Lun–Vie" o lista de días. */
 internal fun Horario.diasTexto(): String {
-    val n = listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
+    val n = listOf(tr("Lun"), tr("Mar"), tr("Mié"), tr("Jue"), tr("Vie"), tr("Sáb"), tr("Dom"))
     val d = diasLaborables.sorted()
     return if (d.size > 2 && d.zipWithNext().all { (a, b) -> b == a + 1 }) "${n[d.first() - 1]}–${n[d.last() - 1]}" else d.joinToString(", ") { n[it - 1] }
 }
@@ -170,7 +172,7 @@ internal fun Horario.diasTexto(): String {
 /** Días laborables L–D: el día marcado permite marcar ingreso; debe quedar al menos uno. */
 @Composable
 internal fun SelectorDias(dias: List<Int>, alCambiar: (List<Int>) -> Unit) {
-    Text("Días laborables (permiten marcar ingreso)", style = MaterialTheme.typography.labelLarge, color = TextoSecundario)
+    Text(tr("Días laborables (permiten marcar ingreso)"), style = MaterialTheme.typography.labelLarge, color = TextoSecundario)
     // Cada día ocupa 1/7 del ancho: el domingo (D) siempre queda visible, aun en pantallas angostas
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf("L", "M", "M", "J", "V", "S", "D").forEachIndexed { idx, letra ->
@@ -199,25 +201,25 @@ internal fun CamposHorario(horario: Horario, tolerancia: String, alCambiar: (Hor
     EditorTurnos(horario, alCambiar)
     if (!horario.porDia) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CampoHora("Entrada", horario.entrada, Modifier.weight(1f)) { alCambiar(horario.copy(entrada = it)) }
-            CampoHora("Salida", horario.salida, Modifier.weight(1f)) { alCambiar(horario.copy(salida = it)) }
+            CampoHora(tr("Entrada"), horario.entrada, Modifier.weight(1f)) { alCambiar(horario.copy(entrada = it)) }
+            CampoHora(tr("Salida"), horario.salida, Modifier.weight(1f)) { alCambiar(horario.copy(salida = it)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CampoHora("Inicio descanso", horario.inicioDescanso, Modifier.weight(1f)) { alCambiar(horario.copy(inicioDescanso = it)) }
-            CampoHora("Fin descanso", horario.finDescanso, Modifier.weight(1f)) { alCambiar(horario.copy(finDescanso = it)) }
+            CampoHora(tr("Inicio descanso"), horario.inicioDescanso, Modifier.weight(1f)) { alCambiar(horario.copy(inicioDescanso = it)) }
+            CampoHora(tr("Fin descanso"), horario.finDescanso, Modifier.weight(1f)) { alCambiar(horario.copy(finDescanso = it)) }
         }
     }
     OutlinedTextField(
         tolerancia, { alCambiarTolerancia(it.filter(Char::isDigit).take(2)) }, Modifier.fillMaxWidth(),
-        label = { Text("Tolerancia (minutos)") }, shape = FormaCampo, singleLine = true,
+        label = { Text(tr("Tolerancia (minutos)")) }, shape = FormaCampo, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         isError = !toleranciaValida(tolerancia)
     )
     Text(
         when {
-            !horario.jornadasValidas() -> "Revisa el horario: la jornada no puede quedar en cero."
-            horario.porDia -> "Total semanal: ${Fechas.duracion(horario.minutosSemana())}"
-            else -> "Jornada: ${Fechas.duracion(horario.minutosJornadaProgramada.toLong())} · Descanso: ${Fechas.duracion(horario.minutosDescansoProgramado.toLong())}"
+            !horario.jornadasValidas() -> tr("Revisa el horario: la jornada no puede quedar en cero.")
+            horario.porDia -> tr("Total semanal: {0}", Fechas.duracion(horario.minutosSemana()))
+            else -> tr("Jornada: {0} · Descanso: {1}", Fechas.duracion(horario.minutosJornadaProgramada.toLong()), Fechas.duracion(horario.minutosDescansoProgramado.toLong()))
         },
         style = MaterialTheme.typography.bodySmall,
         color = if (horario.jornadasValidas()) TextoSecundario else Rojo
@@ -230,9 +232,9 @@ internal fun toleranciaValida(t: String) = t.toIntOrNull()?.let { it in 0..60 } 
 @Composable
 private fun SeccionHorarioPredeterminado(actual: Horario?, alGuardar: (Horario) -> Unit) {
     var editando by remember { mutableStateOf(false) }
-    Seccion("Horario para nuevos colaboradores", borde = Borde) {
+    Seccion(tr("Horario para nuevos colaboradores"), borde = Borde) {
         Text(
-            "Se asigna automáticamente a cada trabajador que se registre con tu Código de Administrador. Después puedes cambiarle el horario a cualquiera.",
+            tr("Se asigna automáticamente a cada trabajador que se registre con tu Código de Administrador. Después puedes cambiarle el horario a cualquiera."),
             style = MaterialTheme.typography.bodySmall, color = TextoSecundario
         )
         if (actual != null) {
@@ -240,18 +242,18 @@ private fun SeccionHorarioPredeterminado(actual: Horario?, alGuardar: (Horario) 
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(TealClaro).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                if (actual.porDia) actual.horasPorDia().forEach { (d, h) -> Text("$d  $h", style = MaterialTheme.typography.bodySmall, color = AzulMarino) }
+                if (actual.porDia) actual.horasPorDia().forEach { (d, h) -> Text("${d}  ${h}", style = MaterialTheme.typography.bodySmall, color = AzulMarino) }
                 else {
                     Text("${actual.entrada}–${actual.salida} · ${actual.diasTexto()}", fontWeight = FontWeight.Bold, color = AzulMarino)
                     Text(
-                        if (actual.minutosDescansoProgramado > 0) "Descanso ${actual.inicioDescanso}–${actual.finDescanso}" else "Sin descanso",
+                        if (actual.minutosDescansoProgramado > 0) tr("Descanso {0}–{1}", actual.inicioDescanso, actual.finDescanso) else tr("Sin descanso"),
                         style = MaterialTheme.typography.bodySmall, color = AzulMarino
                     )
                 }
-                Text("Tolerancia: ${actual.toleranciaMin} min", style = MaterialTheme.typography.bodySmall, color = AzulMarino)
+                Text(tr("Tolerancia: {0} min", actual.toleranciaMin), style = MaterialTheme.typography.bodySmall, color = AzulMarino)
             }
-        } else Text("Aún no definido: los nuevos colaboradores reciben el horario estándar (L–S 08:00–17:00).", style = MaterialTheme.typography.bodySmall, color = Rojo)
-        BotonPill(if (actual != null) "Cambiar horario predeterminado" else "Definir horario predeterminado", { editando = true }, alto = 44.dp)
+        } else Text(tr("Aún no definido: los nuevos colaboradores reciben el horario estándar (L–S 08:00–17:00)."), style = MaterialTheme.typography.bodySmall, color = Rojo)
+        BotonPill(if (actual != null) tr("Cambiar horario predeterminado") else tr("Definir horario predeterminado"), { editando = true }, alto = 44.dp)
     }
     if (editando) {
         var h by remember { mutableStateOf(actual ?: Horario()) }
@@ -260,19 +262,19 @@ private fun SeccionHorarioPredeterminado(actual: Horario?, alGuardar: (Horario) 
         AlertDialog(
             onDismissRequest = { editando = false },
             icon = { androidx.compose.material3.Icon(Icons.Default.Schedule, null, tint = Teal) },
-            title = { Text("Horario para nuevos colaboradores") },
+            title = { Text(tr("Horario para nuevos colaboradores")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     CamposHorario(h, tol, { h = it }, { tol = it })
-                    Text("No cambia el horario de quienes ya están en tu equipo.", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                    Text(tr("No cambia el horario de quienes ya están en tu equipo."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
                 }
             },
             confirmButton = {
                 TextButton({ alGuardar(h.copy(toleranciaMin = tol.toInt())); editando = false }, enabled = ok) {
-                    Text("Guardar", color = if (ok) Teal else TextoSecundario, fontWeight = FontWeight.Bold)
+                    Text(tr("Guardar"), color = if (ok) Teal else TextoSecundario, fontWeight = FontWeight.Bold)
                 }
             },
-            dismissButton = { TextButton({ editando = false }) { Text("Cancelar") } }
+            dismissButton = { TextButton({ editando = false }) { Text(tr("Cancelar")) } }
         )
     }
 }
@@ -309,14 +311,14 @@ internal fun PestanaHorarios(vm: AdminViewModel, ui: UiAdmin) {
         if (cols.isNotEmpty()) item {
             // Interruptor rápido: domingo laborable para todo el equipo
             val conDomingo = cols.count { 7 in it.horario.diasLaborables }
-            Seccion("Marcaje en domingo", borde = Borde) {
+            Seccion(tr("Marcaje en domingo"), borde = Borde) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             when (conDomingo) {
-                                0 -> "Deshabilitado: nadie puede marcar ingreso los domingos."
-                                cols.size -> "Habilitado para todo el equipo."
-                                else -> "Habilitado para $conDomingo de ${cols.size} colaboradores."
+                                0 -> tr("Deshabilitado: nadie puede marcar ingreso los domingos.")
+                                cols.size -> tr("Habilitado para todo el equipo.")
+                                else -> tr("Habilitado para {0} de {1} colaboradores.", conDomingo, cols.size)
                             },
                             style = MaterialTheme.typography.bodySmall, color = TextoSecundario
                         )
@@ -324,17 +326,17 @@ internal fun PestanaHorarios(vm: AdminViewModel, ui: UiAdmin) {
                     Spacer(Modifier.width(8.dp))
                     Switch(conDomingo == cols.size, { vm.habilitarDomingo(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Teal))
                 }
-                Text("Para elegir otros días o solo algunos colaboradores, usa los días laborables de abajo.", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                Text(tr("Para elegir otros días o solo algunos colaboradores, usa los días laborables de abajo."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
             }
         }
         item {
-            Seccion("1. Define el horario", borde = Borde) {
+            Seccion(tr("1. Define el horario"), borde = Borde) {
                 CamposHorario(horario, tolerancia, { horario = it }, { tolerancia = it })
             }
         }
 
         if (grupos.size > 1) {
-            item { TituloSeccion("Horarios actuales del equipo") }
+            item { TituloSeccion(tr("Horarios actuales del equipo")) }
             items(grupos, key = { it.first.resumen() }) { (h, miembros) ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.Color.White)
@@ -346,26 +348,26 @@ internal fun PestanaHorarios(vm: AdminViewModel, ui: UiAdmin) {
                     Column(Modifier.weight(1f)) {
                         Text(h.horasTexto(), fontWeight = FontWeight.Bold, color = AzulMarino)
                         Text(
-                            if (h.porDia) "${h.porDiaTexto()} · tol. ${h.toleranciaMin} min"
-                            else "Descanso ${h.inicioDescanso}–${h.finDescanso} · tol. ${h.toleranciaMin} min · ${h.diasTexto()}",
+                            if (h.porDia) tr("{0} · tol. {1} min", h.porDiaTexto(), h.toleranciaMin)
+                            else tr("Descanso {0}–{1} · tol. {2} min · {3}", h.inicioDescanso, h.finDescanso, h.toleranciaMin, h.diasTexto()),
                             style = MaterialTheme.typography.bodySmall, color = TextoSecundario
                         )
                     }
                     Text("${miembros.size} ${if (miembros.size == 1) "persona" else "personas"}", style = MaterialTheme.typography.bodySmall, color = Teal, fontWeight = FontWeight.SemiBold)
                 }
             }
-            item { Text("Toca un grupo para seleccionarlo y editar su horario.", style = MaterialTheme.typography.bodySmall, color = TextoSecundario) }
+            item { Text(tr("Toca un grupo para seleccionarlo y editar su horario."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario) }
         }
 
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TituloSeccion("2. ¿A quiénes aplica?", Modifier.weight(1f))
+                TituloSeccion(tr("2. ¿A quiénes aplica?"), Modifier.weight(1f))
                 if (cols.isNotEmpty()) TextButton({
                     seleccion = if (seleccion.size == cols.size) emptySet() else cols.map { it.uid }.toSet()
-                }) { Text(if (seleccion.size == cols.size) "Ninguno" else "Todos", color = Teal, fontWeight = FontWeight.SemiBold) }
+                }) { Text(if (seleccion.size == cols.size) tr("Ninguno") else tr("Todos"), color = Teal, fontWeight = FontWeight.SemiBold) }
             }
         }
-        if (cols.isEmpty()) item { TextoCentrado("Aún no hay colaboradores vinculados.") }
+        if (cols.isEmpty()) item { TextoCentrado(tr("Aún no hay colaboradores vinculados.")) }
         items(cols, key = { it.uid }) { u ->
             val marcado = u.uid in seleccion
             Row(
@@ -382,23 +384,23 @@ internal fun PestanaHorarios(vm: AdminViewModel, ui: UiAdmin) {
                 Column(Modifier.weight(1f)) {
                     Text(u.nombre, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (u.horario.porDia) {
-                        Text("Horario por día: ${u.horario.porDiaTexto()}", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                        Text(tr("Horario por día: {0}", u.horario.porDiaTexto()), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
                     } else {
-                        Text("Horario: ${u.horario.entrada}–${u.horario.salida} · ${u.horario.diasTexto()}", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
-                        Text("Descanso: ${u.horario.inicioDescanso}–${u.horario.finDescanso}", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                        Text(tr("Horario: {0}–{1} · {2}", u.horario.entrada, u.horario.salida, u.horario.diasTexto()), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                        Text(tr("Descanso: {0}–{1}", u.horario.inicioDescanso, u.horario.finDescanso), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
                     }
                 }
                 if (u.horario == horarioFinal) {
-                    androidx.compose.material3.Icon(Icons.Default.Schedule, "Ya tiene este horario", tint = Teal, modifier = Modifier.padding(end = 4.dp))
+                    androidx.compose.material3.Icon(Icons.Default.Schedule, tr("Ya tiene este horario"), tint = Teal, modifier = Modifier.padding(end = 4.dp))
                 }
             }
         }
         item {
             BotonPill(
                 when (seleccion.size) {
-                    0 -> "Selecciona colaboradores"
-                    1 -> "Aplicar horario a 1 colaborador"
-                    else -> "Aplicar horario a ${seleccion.size} colaboradores"
+                    0 -> tr("Selecciona colaboradores")
+                    1 -> tr("Aplicar horario a 1 colaborador")
+                    else -> tr("Aplicar horario a {0} colaboradores", seleccion.size)
                 },
                 { confirmar = true }, Modifier.padding(vertical = 8.dp),
                 enabled = valido && seleccion.isNotEmpty()
@@ -412,21 +414,21 @@ internal fun PestanaHorarios(vm: AdminViewModel, ui: UiAdmin) {
         AlertDialog(
             onDismissRequest = { confirmar = false },
             icon = { androidx.compose.material3.Icon(Icons.Default.Schedule, null, tint = Teal) },
-            title = { Text("¿Aplicar este horario?") },
+            title = { Text(tr("¿Aplicar este horario?")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(horarioFinal.resumen(), fontWeight = FontWeight.SemiBold, color = AzulMarino)
-                    Text("Se cambiará para: ${nombres.joinToString(", ")}.")
-                    Text("Las tardanzas, horas extras y excesos de descanso se recalculan con el nuevo horario.", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                    Text(tr("Se cambiará para: {0}.", nombres.joinToString(", ")))
+                    Text(tr("Las tardanzas, horas extras y excesos de descanso se recalculan con el nuevo horario."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
                 }
             },
             confirmButton = {
                 TextButton({
                     vm.aplicarHorario(seleccion.toList(), horarioFinal)
                     seleccion = emptySet(); confirmar = false
-                }) { Text("Aplicar", color = Teal, fontWeight = FontWeight.Bold) }
+                }) { Text(tr("Aplicar"), color = Teal, fontWeight = FontWeight.Bold) }
             },
-            dismissButton = { TextButton({ confirmar = false }) { Text("Cancelar") } }
+            dismissButton = { TextButton({ confirmar = false }) { Text(tr("Cancelar")) } }
         )
     }
 }

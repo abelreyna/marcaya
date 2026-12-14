@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.perfil
 
+import com.juanreyna.registrotiempo.util.tr
+
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -64,8 +66,8 @@ class PerfilViewModel @Inject constructor(
         viewModelScope.launch {
             guardando.value = true
             runCatching { repo.actualizarDatosPerfil(uid, nombre.trim(), telefono.trim()) }
-                .onSuccess { mensaje.value = "Perfil actualizado" }
-                .onFailure { mensaje.value = "No se pudo guardar: ${it.message}" }
+                .onSuccess { mensaje.value = tr("Perfil actualizado") }
+                .onFailure { mensaje.value = tr("No se pudo guardar: {0}", it.message) }
             guardando.value = false
         }
     }
@@ -81,11 +83,11 @@ class PerfilViewModel @Inject constructor(
                 }
             }
             if (foto == null) {
-                mensaje.value = "No se pudo leer la imagen. Prueba con otra foto."
+                mensaje.value = tr("No se pudo leer la imagen. Prueba con otra foto.")
             } else {
                 runCatching { repo.actualizarFotoPerfil(uid, foto) }
-                    .onSuccess { mensaje.value = "Foto de perfil actualizada" }
-                    .onFailure { mensaje.value = "No se pudo subir la foto: ${it.message}" }
+                    .onSuccess { mensaje.value = tr("Foto de perfil actualizada") }
+                    .onFailure { mensaje.value = tr("No se pudo subir la foto: {0}", it.message) }
             }
             procesandoFoto.value = false
         }
@@ -95,8 +97,8 @@ class PerfilViewModel @Inject constructor(
         if (uid.isEmpty()) return
         viewModelScope.launch {
             runCatching { repo.actualizarFotoPerfil(uid, "") }
-                .onSuccess { mensaje.value = "Foto eliminada" }
-                .onFailure { mensaje.value = "No se pudo quitar la foto: ${it.message}" }
+                .onSuccess { mensaje.value = tr("Foto eliminada") }
+                .onFailure { mensaje.value = tr("No se pudo quitar la foto: {0}", it.message) }
         }
     }
 

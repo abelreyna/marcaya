@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.domain.calc
 
+import com.juanreyna.registrotiempo.util.tr
+
 import com.juanreyna.registrotiempo.domain.model.TipoMarcaje
 import com.juanreyna.registrotiempo.domain.model.EstadoIncidencia
 import com.juanreyna.registrotiempo.domain.model.EstadoJustificacion
@@ -52,7 +54,7 @@ object DetectorIncidencias {
                 // Falta: día laborable sin ningún marcaje, una vez terminada la jornada programada
                 val jornadaTerminada = !esHoy || (!cruza && minutoAhora > salidaProg)
                 if (h.trabajaEl(Fechas.diaSemanaIso(fecha)) && jornadaTerminada)
-                    crudas += Triple(fecha, TipoIncidencia.FALTA, 0L to "No registró asistencia (horario ${h.entrada}–${h.salida})")
+                    crudas += Triple(fecha, TipoIncidencia.FALTA, 0L to tr("No registró asistencia (horario {0}–{1})", h.entrada, h.salida))
                 continue
             }
             val d = ResumenMensual.diaDe(fecha, delDia, ahoraMillis, h)
@@ -70,11 +72,11 @@ object DetectorIncidencias {
                 salida?.let { ReglasMarcaje.evaluar(h, it.tipo, it.timestampMillis!!) }
             ).forEach { crudas += Triple(fecha, it.tipo, it.minutos to it.detalle) }
             if (d.fueraRango)
-                crudas += Triple(fecha, TipoIncidencia.FUERA_GEOCERCA, 0L to "Marcaje registrado fuera de la zona de trabajo")
+                crudas += Triple(fecha, TipoIncidencia.FUERA_GEOCERCA, 0L to tr("Marcaje registrado fuera de la zona de trabajo"))
             val sinSalida = d.salida == null && d.ingreso != null &&
                 (!esHoy || (!cruza && minutoAhora > salidaProg + GRACIA_SIN_SALIDA))
             if (sinSalida)
-                crudas += Triple(fecha, TipoIncidencia.SIN_SALIDA, 0L to "No marcó salida (salida programada ${h.salida})")
+                crudas += Triple(fecha, TipoIncidencia.SIN_SALIDA, 0L to tr("No marcó salida (salida programada {0})", h.salida))
         }
 
         return crudas.map { (fecha, tipo, datos) ->

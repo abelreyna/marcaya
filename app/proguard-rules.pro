@@ -20,3 +20,7 @@
     public static *** v(...);
     public static *** i(...);
 }
+
+# LiteRT (reconocimiento facial en dispositivo)
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**

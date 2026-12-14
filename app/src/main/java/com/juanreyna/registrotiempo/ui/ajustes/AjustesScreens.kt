@@ -1,10 +1,13 @@
 package com.juanreyna.registrotiempo.ui.ajustes
 
+import com.juanreyna.registrotiempo.util.tr
+
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -109,50 +112,61 @@ fun AjustesScreen(
     val context = LocalContext.current
     var confirmar by remember { mutableStateOf(false) }
     var terminos by remember { mutableStateOf(false) }
-    MarcoPantalla("Ajustes de la Aplicación", alVolver = alVolver) {
+    var idioma by remember { mutableStateOf(false) }
+    if (idioma) DialogoIdioma { idioma = false }
+    MarcoPantalla(tr("Ajustes de la Aplicación"), alVolver = alVolver) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-            Grupo("Mi Cuenta") {
-                Opcion(Icons.Default.AccountCircle, "Mi Perfil", "Foto, nombre, teléfono e información de la cuenta", alPerfil)
+            Grupo(tr("Mi Cuenta")) {
+                Opcion(Icons.Default.AccountCircle, tr("Mi Perfil"), tr("Foto, nombre, teléfono e información de la cuenta"), alPerfil)
                 HorizontalDivider(color = Borde)
-                Opcion(Icons.Default.Security, "Cuenta de Google vinculada", "Sesión persistente cifrada con Android Keystore") {}
-                HorizontalDivider(color = Borde)
-                Opcion(Icons.Default.WorkspacePremium, "Plan VIP", "Beneficios y activación de licencia", alVip)
+                Opcion(Icons.Default.Security, tr("Cuenta de Google vinculada"), tr("Sesión persistente cifrada con Android Keystore")) {}
+                if (com.juanreyna.registrotiempo.util.PremiumGate.activo) {
+                    HorizontalDivider(color = Borde)
+                    Opcion(Icons.Default.WorkspacePremium, tr("Plan Premium"), tr("Reconocimiento facial y suscripción"), alVip)
+                }
             }
-            Grupo("Notificaciones") {
-                Opcion(Icons.Default.NotificationsActive, "Alertas de entrada/salida y geocerca", "Gestionar permisos de notificación") {
+            Grupo(tr("Idioma")) {
+                val actual = com.juanreyna.registrotiempo.util.I18n.elegido(context)
+                Opcion(
+                    Icons.Default.Language, tr("Idioma de la app"),
+                    if (actual == com.juanreyna.registrotiempo.util.Idioma.AUTO) tr("Automático (idioma del teléfono)") else actual.nombre
+                ) { idioma = true }
+            }
+            Grupo(tr("Notificaciones")) {
+                Opcion(Icons.Default.NotificationsActive, tr("Alertas de entrada/salida y geocerca"), tr("Gestionar permisos de notificación")) {
                     val i = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                     runCatching { context.startActivity(i) }
                 }
             }
-            Grupo("Ayuda y Soporte") {
+            Grupo(tr("Ayuda y Soporte")) {
                 Opcion(
-                    Icons.AutoMirrored.Filled.MenuBook, "Guía de uso",
-                    if (esAdmin) "Manual del Administrador: paso a paso y beneficios" else "Manual del Colaborador: cómo marcar, pagos y justificaciones",
+                    Icons.AutoMirrored.Filled.MenuBook, tr("Guía de uso"),
+                    if (esAdmin) tr("Manual del Administrador: paso a paso y beneficios") else tr("Manual del Colaborador: cómo marcar, pagos y justificaciones"),
                     alGuia
                 )
                 HorizontalDivider(color = Borde)
-                Opcion(Icons.Default.Description, "Términos y condiciones") { terminos = true }
+                Opcion(Icons.Default.Description, tr("Términos y condiciones")) { terminos = true }
                 HorizontalDivider(color = Borde)
-                Opcion(Icons.Default.Security, "Política de privacidad", "Qué datos usamos y cómo los protegemos") {
+                Opcion(Icons.Default.Security, tr("Política de privacidad"), tr("Qué datos usamos y cómo los protegemos")) {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(URL_PRIVACIDAD))) }
                 }
                 HorizontalDivider(color = Borde)
-                Opcion(Icons.AutoMirrored.Filled.HelpOutline, "Soporte técnico", CORREO_AUTOR) {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$CORREO_AUTOR"))) }
+                Opcion(Icons.AutoMirrored.Filled.HelpOutline, tr("Soporte técnico"), CORREO_AUTOR) {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${CORREO_AUTOR}"))) }
                 }
                 HorizontalDivider(color = Borde)
-                Opcion(Icons.Default.Info, "Acerca de", "Versión ${BuildConfig.VERSION_NAME} · Autoría y contacto", alAcercaDe)
+                Opcion(Icons.Default.Info, tr("Acerca de"), tr("Versión {0} · Autoría y contacto", BuildConfig.VERSION_NAME), alAcercaDe)
             }
             Spacer(Modifier.height(24.dp))
-            BotonPill("Cerrar Sesión", { confirmar = true }, Modifier.padding(horizontal = 16.dp), color = Rojo, icono = Icons.AutoMirrored.Filled.Logout)
+            BotonPill(tr("Cerrar Sesión"), { confirmar = true }, Modifier.padding(horizontal = 16.dp), color = Rojo, icono = Icons.AutoMirrored.Filled.Logout)
             Spacer(Modifier.height(12.dp))
             com.juanreyna.registrotiempo.ui.components.BotonPillContorno(
-                if (esAdmin) "Eliminar empresa y cuenta" else "Eliminar mi cuenta", { eliminar = true },
+                if (esAdmin) tr("Eliminar empresa y cuenta") else tr("Eliminar mi cuenta"), { eliminar = true },
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp), color = Rojo
             )
             Text(
-                if (esAdmin) "Borra tu empresa y todos sus datos. Tus colaboradores quedan desvinculados."
-                else "Borra tu perfil. Tus marcajes quedan con tu empleador como registro de asistencia.",
+                if (esAdmin) tr("Borra tu empresa y todos sus datos. Tus colaboradores quedan desvinculados.")
+                else tr("Borra tu perfil. Tus marcajes quedan con tu empleador como registro de asistencia."),
                 Modifier.padding(horizontal = 24.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall,
                 color = com.juanreyna.registrotiempo.ui.theme.TextoSecundario
             )
@@ -161,10 +175,10 @@ fun AjustesScreen(
     }
     if (confirmar) AlertDialog(
         onDismissRequest = { confirmar = false },
-        title = { Text("¿Cerrar sesión?") },
-        text = { Text("La app dejará de recordar tu cuenta en este dispositivo.") },
-        confirmButton = { TextButton(onClick = { confirmar = false; alCerrarSesion() }) { Text("Cerrar sesión", color = Rojo) } },
-        dismissButton = { TextButton(onClick = { confirmar = false }) { Text("Cancelar") } }
+        title = { Text(tr("¿Cerrar sesión?")) },
+        text = { Text(tr("La app dejará de recordar tu cuenta en este dispositivo.")) },
+        confirmButton = { TextButton(onClick = { confirmar = false; alCerrarSesion() }) { Text(tr("Cerrar sesión"), color = Rojo) } },
+        dismissButton = { TextButton(onClick = { confirmar = false }) { Text(tr("Cancelar")) } }
     )
     if (terminos) DialogoLicencia { terminos = false }
     if (eliminar) com.juanreyna.registrotiempo.ui.components.DialogoEliminarCuenta(
@@ -177,15 +191,15 @@ fun AjustesScreen(
 private fun DialogoLicencia(alCerrar: () -> Unit) {
     AlertDialog(
         onDismissRequest = alCerrar,
-        title = { Text("Licencia y Términos") },
+        title = { Text(tr("Licencia y Términos")) },
         text = {
             Text(
-                "Software propietario. © 2026 Juan Abel Reyna Gonzales. Todos los derechos reservados.\n\n" +
-                    "La validación facial se realiza en el dispositivo y ninguna imagen se almacena ni se transmite. " +
-                    "Los cálculos de planilla son referenciales y deben contrastarse con la normativa laboral y tributaria vigente en el Perú."
+                tr("Software propietario. © 2026 Juan Abel Reyna Gonzales. Todos los derechos reservados.\n\n") +
+                    tr("La validación facial se realiza en el dispositivo y ninguna imagen se almacena ni se transmite. ") +
+                    tr("Los cálculos de planilla son referenciales y deben contrastarse con la normativa laboral y tributaria vigente en el Perú.")
             )
         },
-        confirmButton = { TextButton(onClick = alCerrar) { Text("Entendido") } }
+        confirmButton = { TextButton(onClick = alCerrar) { Text(tr("Entendido")) } }
     )
 }
 
@@ -201,70 +215,82 @@ fun AcercaDeScreen(alVolver: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth()) {
-            IconButton(onClick = alVolver) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver", tint = Color.White) }
-            Text("Acerca de", Modifier.align(Alignment.CenterVertically), color = Color.White, style = MaterialTheme.typography.titleLarge)
+            IconButton(onClick = alVolver) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Volver"), tint = Color.White) }
+            Text(tr("Acerca de"), Modifier.align(Alignment.CenterVertically), color = Color.White, style = MaterialTheme.typography.titleLarge)
         }
         Isotipo(150.dp)
-        Text("Marcaya", color = Color.White, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
-        Text("Marca tu asistencia en un segundo", color = Color(0xFF2EE6A6), fontWeight = FontWeight.SemiBold)
-        Text("Información de la app · Versión ${BuildConfig.VERSION_NAME}", color = Color.White.copy(alpha = 0.75f))
+        Text(tr("Marcaya"), color = Color.White, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+        Text(tr("Marca tu asistencia en un segundo"), color = Color(0xFF2EE6A6), fontWeight = FontWeight.SemiBold)
+        Text(tr("Información de la app · Versión {0}", BuildConfig.VERSION_NAME), color = Color.White.copy(alpha = 0.75f))
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Teal).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Autor y Desarrollador", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
-            Text("Juan Abel Reyna Gonzales", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Ingeniero Industrial", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(tr("Autor y Desarrollador"), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
+            Text(tr("Juan Abel Reyna Gonzales"), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(tr("Ingeniero Industrial"), color = Color.White, fontWeight = FontWeight.SemiBold)
             Text(CORREO_AUTOR, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
         }
         Text(
-            "Sistema integral de control de asistencia con validación biométrica facial instantánea, geocercas GPS y cálculo salarial (Modo Simple MYPE y Modo Avanzado Perú).",
+            tr("Sistema integral de control de asistencia con validación biométrica facial instantánea, geocercas GPS y cálculo salarial (Modo Simple MYPE y Modo Avanzado Perú)."),
             color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium
         )
-        BotonPill("Contactar por Correo", {
-            val i = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$CORREO_AUTOR")).apply {
-                putExtra(Intent.EXTRA_SUBJECT, "Marcaya — Consulta")
+        BotonPill(tr("Contactar por Correo"), {
+            val i = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${CORREO_AUTOR}")).apply {
+                putExtra(Intent.EXTRA_SUBJECT, tr("Marcaya — Consulta"))
             }
             runCatching { context.startActivity(i) }
         }, icono = Icons.Default.Email)
-        BotonPillContorno("Repositorio en GitHub", {
+        BotonPillContorno(tr("Repositorio en GitHub"), {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(URL_REPOSITORIO))) }
         }, Modifier.fillMaxWidth(), color = Color.White, icono = Icons.Default.Code)
-        BotonPillContorno("Licencia y Términos", { licencia = true }, Modifier.fillMaxWidth(), color = Color.White, icono = Icons.Default.Gavel)
-        Text("© 2026 Juan Abel Reyna Gonzales - Todos los derechos reservados", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+        BotonPillContorno(tr("Licencia y Términos"), { licencia = true }, Modifier.fillMaxWidth(), color = Color.White, icono = Icons.Default.Gavel)
+        Text(tr("© 2026 Juan Abel Reyna Gonzales - Todos los derechos reservados"), color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))
     }
     if (licencia) DialogoLicencia { licencia = false }
 }
 
+/** Elegir idioma: automático (el del teléfono), español, inglés, francés o portugués. La app se reinicia al cambiarlo. */
 @Composable
-fun VipScreen(config: VipConfig, diasRestantes: Long, bloqueado: Boolean, alVolver: () -> Unit) {
+private fun DialogoIdioma(alCerrar: () -> Unit) {
     val context = LocalContext.current
-    MarcoPantalla("Plan VIP", alVolver = alVolver) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Default.WorkspacePremium, null, tint = Ambar, modifier = Modifier.size(64.dp).align(Alignment.CenterHorizontally))
-            Text(config.promoMessage, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            if (bloqueado) Text("Tu periodo gratuito terminó. Los nuevos marcajes están bloqueados; el historial sigue disponible.", color = Rojo)
-            else if (config.isGateEnabled) Text("Días gratuitos restantes: ${diasRestantes.coerceAtLeast(0)}")
-            Seccion("Beneficios VIP", borde = Borde) {
-                listOf("Seguridad reforzada y prioridad de servidores", "Modo Avanzado Perú (planilla completa)", "Exportación SUNAFIL / PLAME ilimitada", "Soporte directo del desarrollador")
-                    .forEach { Text("✓ $it") }
-            }
-            Seccion("Precios", borde = Borde) {
-                FilaDato("Mensual", config.monthlyPrice, destacado = true, colorValor = Teal)
-                FilaDato("Anual", config.annualPrice, destacado = true, colorValor = Teal)
-            }
-            Text("Activación sin comisiones: escríbenos, confirma tu pago y activaremos tu licencia al instante.", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
-            BotonPill("Solicitar por correo", {
-                val i = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$CORREO_AUTOR")).apply {
-                    putExtra(Intent.EXTRA_SUBJECT, "Activación Plan VIP — Marcaya")
+    val actual = com.juanreyna.registrotiempo.util.I18n.elegido(context)
+    var sel by remember { mutableStateOf(actual) }
+    AlertDialog(
+        onDismissRequest = alCerrar,
+        title = { Text(tr("Idioma de la app")) },
+        text = {
+            Column {
+                com.juanreyna.registrotiempo.util.Idioma.entries.forEach { op ->
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.fillMaxWidth().clickable { sel = op }.padding(vertical = 4.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.RadioButton(sel == op, { sel = op })
+                        Column {
+                            // El nombre de cada idioma se muestra en su propio idioma
+                            Text(if (op == com.juanreyna.registrotiempo.util.Idioma.AUTO) tr("Automático") else op.nombre)
+                            if (op == com.juanreyna.registrotiempo.util.Idioma.AUTO) Text(
+                                tr("Usa el idioma de tu teléfono"), style = MaterialTheme.typography.bodySmall,
+                                color = com.juanreyna.registrotiempo.ui.theme.TextoSecundario
+                            )
+                        }
+                    }
                 }
-                runCatching { context.startActivity(i) }
-            }, icono = Icons.Default.Email)
-            BotonPillContorno("Solicitar por WhatsApp", {
-                val texto = "Hola, deseo activar el Plan VIP de Marcaya."
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$WHATSAPP_PROPIETARIO?text=" + Uri.encode(texto)))) }
-            }, Modifier.fillMaxWidth(), color = Teal)
-        }
-    }
+                Text(
+                    tr("La app se reiniciará para aplicar el cambio. Tu sesión se mantiene."),
+                    style = MaterialTheme.typography.bodySmall, color = com.juanreyna.registrotiempo.ui.theme.TextoSecundario,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (sel == actual) alCerrar()
+                else (context as? android.app.Activity)?.let { com.juanreyna.registrotiempo.util.I18n.cambiar(it, sel) }
+            }) { Text(tr("Aplicar")) }
+        },
+        dismissButton = { TextButton(onClick = alCerrar) { Text(tr("Cancelar")) } }
+    )
 }

@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui
 
+import com.juanreyna.registrotiempo.util.tr
+
 import com.juanreyna.registrotiempo.domain.model.TipoDocumento
 import android.widget.Toast
 import android.app.Activity
@@ -95,7 +97,7 @@ class SesionViewModel @Inject constructor(
             store.leer()?.let { s ->
                 if (s.adminId.isNotBlank()) runCatching { FirebaseMessaging.getInstance().unsubscribeFromTopic("empresa_${s.adminId}") }
                 store.limpiar()
-                Toast.makeText(getApplication(), "Tu perfil fue eliminado. Puedes registrarte de nuevo.", Toast.LENGTH_LONG).show()
+                Toast.makeText(getApplication(), tr("Tu perfil fue eliminado. Puedes registrarte de nuevo."), Toast.LENGTH_LONG).show()
             }
             _estado.update { it.copy(destino = Destino.Registro) }
             return@launch
@@ -113,7 +115,7 @@ class SesionViewModel @Inject constructor(
         _estado.update { it.copy(destino = destino) }
         if (adminId.isBlank()) return
         evaluarVip(adminId)
-        runCatching { FirebaseMessaging.getInstance().subscribeToTopic("empresa_$adminId") }
+        runCatching { FirebaseMessaging.getInstance().subscribeToTopic("empresa_${adminId}") }
     }
 
     private suspend fun evaluarVip(adminId: String) {
@@ -123,7 +125,7 @@ class SesionViewModel @Inject constructor(
         _estado.update {
             it.copy(
                 vipConfig = cfg,
-                acceso = VipAccessManager.evaluateCompanyAccess(empresa.plan, empresa.fechaCreacionMillis, ahora, cfg),
+                acceso = VipAccessManager.evaluateCompanyAccess(if (empresa.esPremium(ahora)) "VIP" else empresa.plan, empresa.fechaCreacionMillis, ahora, cfg),
                 diasRestantes = VipAccessManager.diasRestantes(empresa.fechaCreacionMillis, ahora, cfg)
             )
         }
@@ -138,7 +140,7 @@ class SesionViewModel @Inject constructor(
             _estado.update { it.copy(procesando = false, destino = Destino.Cargando) }
             resolver()
         }.onFailure { e ->
-            _estado.update { it.copy(procesando = false, error = e.message ?: "No se pudo iniciar sesión") }
+            _estado.update { it.copy(procesando = false, error = e.message ?: tr("No se pudo iniciar sesión")) }
         }
     }
 
@@ -156,7 +158,7 @@ class SesionViewModel @Inject constructor(
         _estado.update { it.copy(procesando = true, error = null) }
         runCatching { accion() }
             .onSuccess { _estado.update { it.copy(procesando = false) }; resolver() }
-            .onFailure { e -> _estado.update { it.copy(procesando = false, error = e.message ?: "Error al registrar") } }
+            .onFailure { e -> _estado.update { it.copy(procesando = false, error = e.message ?: tr("Error al registrar")) } }
     }
 
     /** Colaborador sin empresa: se vincula a otra con un nuevo Código de Administrador. */
@@ -171,9 +173,9 @@ class SesionViewModel @Inject constructor(
      * Después puede volver a registrarse con la misma cuenta de Google desde cero.
      */
     fun eliminarCuenta(activity: Activity) = viewModelScope.launch {
-        _estado.update { it.copy(procesando = true, error = null, progreso = "Confirmando tu cuenta de Google…") }
+        _estado.update { it.copy(procesando = true, error = null, progreso = tr("Confirmando tu cuenta de Google…")) }
         runCatching {
-            val u = auth.usuarioActual ?: error("No hay sesión activa")
+            val u = auth.usuarioActual ?: error(tr("No hay sesión activa"))
             auth.reautenticar(activity)
             val perfil = repo.obtenerUsuario(u.uid)
             if (perfil != null) {
@@ -181,21 +183,21 @@ class SesionViewModel @Inject constructor(
                     repo.eliminarEmpresa(u.uid) { p -> _estado.update { it.copy(progreso = p) } }
                     runCatching { FirebaseMessaging.getInstance().unsubscribeFromTopic("empresa_${u.uid}") }
                 } else {
-                    _estado.update { it.copy(progreso = "Borrando tu perfil…") }
+                    _estado.update { it.copy(progreso = tr("Borrando tu perfil…")) }
                     repo.eliminarPerfilColaborador(perfil)
                     if (perfil.adminId.isNotBlank()) runCatching { FirebaseMessaging.getInstance().unsubscribeFromTopic("empresa_${perfil.adminId}") }
                 }
             }
-            _estado.update { it.copy(progreso = "Eliminando tu usuario…") }
+            _estado.update { it.copy(progreso = tr("Eliminando tu usuario…")) }
             auth.eliminarUsuario(activity)
             store.limpiar()
             getApplication<Application>().getSharedPreferences("avisos_incidencias", 0).edit().clear().apply()
             getApplication<Application>().getSharedPreferences("notif_leidas", 0).edit().clear().apply()
         }.onSuccess {
-            Toast.makeText(getApplication(), "Tu cuenta fue eliminada. Puedes volver a registrarte cuando quieras.", Toast.LENGTH_LONG).show()
+            Toast.makeText(getApplication(), tr("Tu cuenta fue eliminada. Puedes volver a registrarte cuando quieras."), Toast.LENGTH_LONG).show()
             _estado.update { EstadoSesion(destino = Destino.Login) }
         }.onFailure { e ->
-            _estado.update { it.copy(procesando = false, progreso = null, error = "No se pudo eliminar la cuenta: ${e.message}") }
+            _estado.update { it.copy(procesando = false, progreso = null, error = tr("No se pudo eliminar la cuenta: {0}", e.message)) }
         }
     }
 

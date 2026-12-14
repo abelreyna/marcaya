@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.login
 
+import com.juanreyna.registrotiempo.util.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,24 +43,24 @@ import com.juanreyna.registrotiempo.ui.theme.TextoSecundario
 fun SinEmpresaScreen(estado: EstadoSesion, alVincular: (String) -> Unit, alEliminarCuenta: () -> Unit, alCerrarSesion: () -> Unit) {
     var codigo by rememberSaveable { mutableStateOf("") }
     var eliminar by remember { mutableStateOf(false) }
-    MarcoPantalla("Sin empresa vinculada") {
+    MarcoPantalla(tr("Sin empresa vinculada")) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TarjetaAviso(
-                Icons.Default.LinkOff, "Ya no perteneces a un equipo",
-                "Tu empleador te desvinculó o eliminó su empresa. Tu cuenta sigue activa: únete a otra empresa con su Código de Administrador.", Ambar
+                Icons.Default.LinkOff, tr("Ya no perteneces a un equipo"),
+                tr("Tu empleador te desvinculó o eliminó su empresa. Tu cuenta sigue activa: únete a otra empresa con su Código de Administrador."), Ambar
             )
-            Seccion("Unirme a una empresa") {
+            Seccion(tr("Unirme a una empresa")) {
                 OutlinedTextField(
                     codigo, { codigo = it.uppercase().take(10) }, Modifier.fillMaxWidth(),
-                    label = { Text("Código de Administrador (ADM-0000-X)") }, singleLine = true, shape = FormaCampo, colors = coloresCampo(),
+                    label = { Text(tr("Código de Administrador (ADM-0000-X)")) }, singleLine = true, shape = FormaCampo, colors = coloresCampo(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters)
                 )
-                BotonPill("Vincularme", { alVincular(codigo.trim()) }, enabled = !estado.procesando && codigo.matches(Regex("ADM-\\d{4}-[A-Z]")))
+                BotonPill(tr("Vincularme"), { alVincular(codigo.trim()) }, enabled = !estado.procesando && codigo.matches(Regex("ADM-\\d{4}-[A-Z]")))
                 if (!eliminar) estado.error?.let { Text(it, color = Rojo, style = MaterialTheme.typography.bodySmall) }
             }
-            BotonPillContorno("Cerrar sesión", alCerrarSesion, Modifier.fillMaxWidth(), color = AzulMarino)
-            BotonPillContorno("Eliminar mi cuenta", { eliminar = true }, Modifier.fillMaxWidth(), color = Rojo)
-            Text("Al eliminar tu cuenta se borra tu perfil. Podrás volver a registrarte cuando quieras.", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+            BotonPillContorno(tr("Cerrar sesión"), alCerrarSesion, Modifier.fillMaxWidth(), color = AzulMarino)
+            BotonPillContorno(tr("Eliminar mi cuenta"), { eliminar = true }, Modifier.fillMaxWidth(), color = Rojo)
+            Text(tr("Al eliminar tu cuenta se borra tu perfil. Podrás volver a registrarte cuando quieras."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
         }
     }
     if (eliminar) DialogoEliminarCuenta(

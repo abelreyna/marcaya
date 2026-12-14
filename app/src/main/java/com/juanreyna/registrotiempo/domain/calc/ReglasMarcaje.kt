@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.domain.calc
 
+import com.juanreyna.registrotiempo.util.tr
+
 import com.juanreyna.registrotiempo.domain.model.Horario
 import com.juanreyna.registrotiempo.domain.model.TipoIncidencia
 import com.juanreyna.registrotiempo.domain.model.TipoMarcaje
@@ -27,13 +29,13 @@ object ReglasMarcaje {
         val dif = { prog: String -> diferencia(Fechas.minutosDelDia(millis), Horario.minutos(prog)) }
         return when (tipo) {
             TipoMarcaje.INGRESO -> dif(h.entrada).takeIf { it > tol }
-                ?.let { Hallazgo(TipoIncidencia.TARDANZA, it.toLong(), "Ingresó a las $hora · $it min tarde (entrada ${h.entrada})") }
+                ?.let { Hallazgo(TipoIncidencia.TARDANZA, it.toLong(), tr("Ingresó a las {0} · {1} min tarde (entrada {2})", hora, it, h.entrada)) }
 
             // Si ese día no tiene descanso programado, el descanso no se compara con ninguna hora
             TipoMarcaje.INICIO_DESCANSO -> if (h.minutosDescansoProgramado == 0) null else dif(h.inicioDescanso).takeIf { kotlin.math.abs(it) > tol }?.let {
                 Hallazgo(
                     TipoIncidencia.DESCANSO_FUERA_HORARIO, kotlin.math.abs(it).toLong(),
-                    "Salió a descanso a las $hora · ${kotlin.math.abs(it)} min ${if (it < 0) "antes" else "después"} (descanso ${h.inicioDescanso}–${h.finDescanso})"
+                    tr("Salió a descanso a las {0} · {1} min {2} (descanso {3}–{4})", hora, kotlin.math.abs(it), if (it < 0) "antes" else tr("después"), h.inicioDescanso, h.finDescanso)
                 )
             }
 
@@ -41,10 +43,10 @@ object ReglasMarcaje {
                 val tarde = dif(h.finDescanso)
                 val exceso = inicioDescansoMillis?.let { ((millis - it) / 60_000).toInt() - h.minutosDescansoProgramado } ?: 0
                 when {
-                    tarde > tol -> Hallazgo(TipoIncidencia.EXCESO_DESCANSO, tarde.toLong(), "Regresó del descanso a las $hora · $tarde min tarde (fin ${h.finDescanso})")
+                    tarde > tol -> Hallazgo(TipoIncidencia.EXCESO_DESCANSO, tarde.toLong(), tr("Regresó del descanso a las {0} · {1} min tarde (fin {2})", hora, tarde, h.finDescanso))
                     exceso > tol -> Hallazgo(
                         TipoIncidencia.EXCESO_DESCANSO, exceso.toLong(),
-                        "Descanso de ${Fechas.duracion((exceso + h.minutosDescansoProgramado).toLong())} · $exceso min más de lo permitido"
+                        tr("Descanso de {0} · {1} min más de lo permitido", Fechas.duracion((exceso + h.minutosDescansoProgramado).toLong()), exceso)
                     )
                     else -> null
                 }
@@ -56,8 +58,8 @@ object ReglasMarcaje {
             TipoMarcaje.SALIDA -> {
                 val d = dif(h.salida)
                 when {
-                    d < -tol -> Hallazgo(TipoIncidencia.SALIDA_ANTICIPADA, -d.toLong(), "Salió a las $hora · ${-d} min antes (salida ${h.salida})")
-                    d > tol -> Hallazgo(TipoIncidencia.SALIDA_TARDIA, d.toLong(), "Salió a las $hora · $d min después (salida ${h.salida})")
+                    d < -tol -> Hallazgo(TipoIncidencia.SALIDA_ANTICIPADA, -d.toLong(), tr("Salió a las {0} · {1} min antes (salida {2})", hora, -d, h.salida))
+                    d > tol -> Hallazgo(TipoIncidencia.SALIDA_TARDIA, d.toLong(), tr("Salió a las {0} · {1} min después (salida {2})", hora, d, h.salida))
                     else -> null
                 }
             }

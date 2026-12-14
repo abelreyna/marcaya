@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.admin
 
+import com.juanreyna.registrotiempo.util.tr
+
 import com.juanreyna.registrotiempo.domain.model.Incidencia
 import androidx.compose.runtime.remember
 import androidx.compose.material3.TextButton
@@ -61,7 +63,7 @@ import com.juanreyna.registrotiempo.ui.theme.TextoSecundario
 import com.juanreyna.registrotiempo.ui.theme.VerdeEsmeralda
 import com.juanreyna.registrotiempo.util.Fechas
 
-private enum class Filtro(val etiqueta: String) { REVISAR("Por revisar"), SIN_JUSTIFICAR("Sin justificar"), HISTORIAL("Historial") }
+private enum class Filtro(val etiqueta: String) { REVISAR(tr("Por revisar")), SIN_JUSTIFICAR(tr("Sin justificar")), HISTORIAL(tr("Historial")) }
 
 /**
  * Incidencias del equipo: justificaciones por revisar (aprobar / no autorizar), incidencias del mes
@@ -78,15 +80,15 @@ internal fun PestanaIncidencias(vm: AdminViewModel, ui: UiAdmin) {
         var hora by remember(i.clave) { mutableStateOf(programada) }
         AlertDialog(
             onDismissRequest = { salidaDe = null },
-            title = { Text("Salida del ${i.fecha}") },
+            title = { Text(tr("Salida del {0}", i.fecha)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("${i.colaboradorNombre} no marcó su salida ese día. Indica la hora en que salió.", style = MaterialTheme.typography.bodyMedium)
-                    CampoHora("Salida", hora, Modifier.fillMaxWidth()) { hora = it }
+                    Text(tr("{0} no marcó su salida ese día. Indica la hora en que salió.", i.colaboradorNombre), style = MaterialTheme.typography.bodyMedium)
+                    CampoHora(tr("Salida"), hora, Modifier.fillMaxWidth()) { hora = it }
                 }
             },
-            confirmButton = { TextButton(onClick = { vm.marcarSalidaDia(i, hora); salidaDe = null }) { Text("Registrar salida", color = Teal, fontWeight = FontWeight.Bold) } },
-            dismissButton = { TextButton(onClick = { salidaDe = null }) { Text("Cancelar") } }
+            confirmButton = { TextButton(onClick = { vm.marcarSalidaDia(i, hora); salidaDe = null }) { Text(tr("Registrar salida"), color = Teal, fontWeight = FontWeight.Bold) } },
+            dismissButton = { TextButton(onClick = { salidaDe = null }) { Text(tr("Cancelar")) } }
         )
     }
     val lista = incidencias
@@ -98,19 +100,19 @@ internal fun PestanaIncidencias(vm: AdminViewModel, ui: UiAdmin) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text(
-                "Incidencias de ${Fechas.etiquetaMes(Fechas.mesActual())}. Se detectan solas con el horario de cada colaborador.",
+                tr("Incidencias de {0}. Se detectan solas con el horario de cada colaborador.", Fechas.etiquetaMes(Fechas.mesActual())),
                 Modifier.padding(top = 16.dp), color = TextoSecundario, style = MaterialTheme.typography.bodyMedium
             )
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Contador("Por revisar", porRevisar.size, AmbarTinte, Ambar, Modifier.weight(1f))
-                Contador("Sin justificar", sinJustificar.size, RojoTinte, Rojo, Modifier.weight(1f))
-                Contador("Faltas", faltas, RojoTinte, Rojo, Modifier.weight(1f))
+                Contador(tr("Por revisar"), porRevisar.size, AmbarTinte, Ambar, Modifier.weight(1f))
+                Contador(tr("Sin justificar"), sinJustificar.size, RojoTinte, Rojo, Modifier.weight(1f))
+                Contador(tr("Faltas"), faltas, RojoTinte, Rojo, Modifier.weight(1f))
             }
         }
         if (noAutorizadas > 0) item {
-            Text("$noAutorizadas incidencia(s) no autorizada(s) este mes.", color = Rojo, style = MaterialTheme.typography.bodySmall)
+            Text(tr("{0} incidencia(s) no autorizada(s) este mes.", noAutorizadas), color = Rojo, style = MaterialTheme.typography.bodySmall)
         }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -118,7 +120,7 @@ internal fun PestanaIncidencias(vm: AdminViewModel, ui: UiAdmin) {
                     val n = when (f) { Filtro.REVISAR -> porRevisar.size; Filtro.SIN_JUSTIFICAR -> sinJustificar.size; Filtro.HISTORIAL -> 0 }
                     FilterChip(
                         selected = filtro == f, onClick = { filtro = f },
-                        label = { Text(if (n > 0) "${f.etiqueta} ($n)" else f.etiqueta) },
+                        label = { Text(if (n > 0) "${f.etiqueta} (${n})" else f.etiqueta) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Teal, selectedLabelColor = Color.White)
                     )
                 }
@@ -127,29 +129,29 @@ internal fun PestanaIncidencias(vm: AdminViewModel, ui: UiAdmin) {
 
         when (filtro) {
             Filtro.REVISAR -> {
-                if (porRevisar.isEmpty()) item { TextoCentrado("No hay justificaciones por revisar.") }
+                if (porRevisar.isEmpty()) item { TextoCentrado(tr("No hay justificaciones por revisar.")) }
                 items(porRevisar, key = { it.id }) { j -> TarjetaJustificacion(vm, ui, j, lista.orEmpty()) }
             }
             Filtro.SIN_JUSTIFICAR -> {
                 if (lista == null) item { Cargando() }
-                else if (sinJustificar.isEmpty()) item { TextoCentrado("Sin incidencias pendientes de justificar.") }
+                else if (sinJustificar.isEmpty()) item { TextoCentrado(tr("Sin incidencias pendientes de justificar.")) }
                 else {
                     item {
                         Text(
-                            "El colaborador recibe una alerta para justificar. Si no lo hace, la incidencia queda registrada en su historial.",
+                            tr("El colaborador recibe una alerta para justificar. Si no lo hace, la incidencia queda registrada en su historial."),
                             style = MaterialTheme.typography.bodySmall, color = TextoSecundario
                         )
                     }
                     items(sinJustificar, key = { it.clave }) { i ->
                         TarjetaIncidencia(i, mostrarNombre = true, accion = if (i.tipo == TipoIncidencia.SIN_SALIDA) {
-                            { BotonPillContorno("Marcar hora de salida", { salidaDe = i }, Modifier.fillMaxWidth(), color = Rojo) }
+                            { BotonPillContorno(tr("Marcar hora de salida"), { salidaDe = i }, Modifier.fillMaxWidth(), color = Rojo) }
                         } else null)
                     }
                 }
             }
             Filtro.HISTORIAL -> {
                 val resueltas = ui.justificaciones.filter { it.estado != EstadoJustificacion.PENDIENTE }
-                if (resueltas.isEmpty()) item { TextoCentrado("Aún no hay justificaciones resueltas.") }
+                if (resueltas.isEmpty()) item { TextoCentrado(tr("Aún no hay justificaciones resueltas.")) }
                 items(resueltas, key = { it.id }) { j -> TarjetaJustificacion(vm, ui, j, lista.orEmpty()) }
             }
         }
@@ -163,7 +165,7 @@ private fun TarjetaJustificacion(vm: AdminViewModel, ui: UiAdmin, j: Justificaci
     // Incidencia que justifica (para mostrar qué ocurrió ese día)
     val inc = incidencias.firstOrNull { it.justificacion?.id == j.id }
         ?: j.incidencia?.let { t -> incidencias.firstOrNull { it.colaboradorId == j.colaboradorId && it.fecha == j.fecha && it.tipo == t } }
-    val titulo = inc?.titulo ?: j.incidencia?.etiqueta ?: "Permiso / justificación"
+    val titulo = inc?.titulo ?: j.incidencia?.etiqueta ?: tr("Permiso / justificación")
     Seccion(borde = Borde) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(j.colaboradorNombre, 40.dp, foto = foto)
@@ -171,12 +173,12 @@ private fun TarjetaJustificacion(vm: AdminViewModel, ui: UiAdmin, j: Justificaci
             Column(Modifier.weight(1f)) {
                 Text(j.colaboradorNombre, fontWeight = FontWeight.SemiBold)
                 val (ds, d, m) = Fechas.partesFecha(j.fecha)
-                Text("$ds $d $m".trim(), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                Text("${ds} ${d} ${m}".trim(), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
             }
             when (j.estado) {
-                EstadoJustificacion.PENDIENTE -> ChipSimple("Por revisar", Ambar)
-                EstadoJustificacion.APROBADA -> ChipSimple("Aprobada", VerdeEsmeralda)
-                EstadoJustificacion.RECHAZADA -> ChipSimple(if (j.incidencia == TipoIncidencia.FALTA) "Falta no autorizada" else "No autorizada", Rojo)
+                EstadoJustificacion.PENDIENTE -> ChipSimple(tr("Por revisar"), Ambar)
+                EstadoJustificacion.APROBADA -> ChipSimple(tr("Aprobada"), VerdeEsmeralda)
+                EstadoJustificacion.RECHAZADA -> ChipSimple(if (j.incidencia == TipoIncidencia.FALTA) tr("Falta no autorizada") else tr("No autorizada"), Rojo)
             }
         }
         Column(
@@ -186,12 +188,12 @@ private fun TarjetaJustificacion(vm: AdminViewModel, ui: UiAdmin, j: Justificaci
             Text(titulo, fontWeight = FontWeight.Bold, color = AzulMarino)
             inc?.let { Text(it.detalle, style = MaterialTheme.typography.bodySmall) }
         }
-        Text("Motivo: ${j.motivo.etiqueta}", fontWeight = FontWeight.SemiBold)
+        Text(tr("Motivo: {0}", j.motivo.etiqueta), fontWeight = FontWeight.SemiBold)
         if (j.detalle.isNotBlank()) Text(j.detalle, style = MaterialTheme.typography.bodyMedium)
         if (j.estado == EstadoJustificacion.PENDIENTE) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BotonPill("Aprobar", { vm.resolver(j, EstadoJustificacion.APROBADA) }, Modifier.weight(1f), alto = 44.dp)
-                BotonPillContorno("No autorizar", { vm.resolver(j, EstadoJustificacion.RECHAZADA) }, Modifier.weight(1f), color = Rojo)
+                BotonPill(tr("Aprobar"), { vm.resolver(j, EstadoJustificacion.APROBADA) }, Modifier.weight(1f), alto = 44.dp)
+                BotonPillContorno(tr("No autorizar"), { vm.resolver(j, EstadoJustificacion.RECHAZADA) }, Modifier.weight(1f), color = Rojo)
             }
         }
     }

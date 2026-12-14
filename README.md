@@ -8,8 +8,9 @@
 
 **Control de asistencia para Android con validación facial, geocercas GPS y cálculo de pagos según la ley peruana.**
 
-![Versión](https://img.shields.io/badge/versión-1.0.0-13294B)
-![Android](https://img.shields.io/badge/Android-7.0%20a%2015-0F8B6D)
+![Versión](https://img.shields.io/badge/versión-1.0.3-13294B)
+![Android](https://img.shields.io/badge/Android-7.0%20a%2016-0F8B6D)
+![Idiomas](https://img.shields.io/badge/idiomas-ES%20·%20EN%20·%20FR%20·%20PT-0F8B6D)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.20-7F52FF)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4)
 ![Firebase](https://img.shields.io/badge/Firebase-Plan%20Spark%20(gratis)-FFA000)
@@ -27,6 +28,15 @@ El colaborador marca su asistencia desde el celular y la app verifica que **es �
 - **Sin guardar fotos:** el rostro se analiza en la memoria del teléfono y se descarta al instante.
 - **Hora a prueba de trampas:** cada marcaje usa la hora del servidor de Google, no la del celular.
 - **Costo cero de infraestructura:** funciona dentro del plan gratuito de Firebase.
+- **En 4 idiomas:** español, inglés, francés y portugués, según el idioma del teléfono o el que elijas en Ajustes.
+
+## Novedades de la versión 1.0.3
+
+- **Idiomas:** inglés, francés y portugués además del español. Por defecto usa el idioma del teléfono y se puede cambiar en *Ajustes → Idioma*. Los documentos legales peruanos (boletas, planilla, SUNAFIL y PLAME) se generan siempre en español.
+- **Reconocimiento facial del colaborador:** compara el rostro con el registrado y rechaza a otra persona, además de la prueba de vida. Incluye aviso de poca luz y linterna de pantalla.
+- **Pagos al equipo:** el empleador cierra pagos por día, semana, quincena o mes, con día de pago y constancia en PDF. Al cerrar, el contador de horas y salario del colaborador vuelve a cero, y el colaborador confirma en la app que recibió el pago.
+- **Todo gratis por ahora:** el plan Premium está en pausa, así que todas las funciones están disponibles para todas las empresas.
+- **Historial más claro:** las etiquetas de tardanza, horas extra y exceso de descanso ya no se cortan.
 
 ## Funciones
 
@@ -37,6 +47,7 @@ El colaborador marca su asistencia desde el celular y la app verifica que **es �
 | **Marcaje en 4 eventos** | Ingreso, inicio de descanso, fin de descanso y salida. Se pide selfie en vivo al ingresar y al volver del descanso. |
 | **Ubicación verificada** | Indicador tipo semáforo: “Dentro del rango · a 3 m del centro”. Bloquea GPS simulado (*mock location*). |
 | **Ganancia en tiempo real** | Horas del día, pago del día y acumulado del mes. |
+| **Por cobrar** | Lo ganado desde su último pago y su próximo día de pago; confirma cada pago recibido y descarga la constancia. |
 | **Justificaciones** | Ve sus incidencias (tardanza, salida anticipada, descanso fuera de horario…) y envía el motivo; también puede pedir permiso para otra fecha. |
 | **Historial y boleta** | Días trabajados y boleta mensual proyectada en PDF. |
 
@@ -50,6 +61,7 @@ El colaborador marca su asistencia desde el celular y la app verifica que **es �
 | **Alertas por tolerancia** | Pasada la tolerancia (5 min por defecto) se genera una incidencia que el colaborador debe justificar: ingreso tarde, descanso antes o después de lo programado, retorno tardío y salida antes o después del horario. |
 | **Geocercas** | Mapa de Google para fijar la sede y el radio de cobertura (5 m a 150 m). |
 | **Gestión del equipo** | Código de empresa para invitar (`ADM-XXXX-X`), alta, baja, desvinculación y eliminación de cuentas. |
+| **Pagos al equipo** | Cierres de pago diarios, semanales, quincenales o mensuales; el contador vuelve a cero al pagar y se emite constancia en PDF. |
 | **Reportes** | Asistencia SUNAFIL (DS 004-2006-TR), PLAME / T-Registro (.TXT), Excel (CSV) y reporte de costos en PDF. |
 
 ## Dos formas de pagar
@@ -97,7 +109,7 @@ El colaborador marca su asistencia desde el celular y la app verifica que **es �
 ## Seguridad y antifraude
 
 - **GPS falso:** cada lectura se revisa con `isMock` / `isFromMockProvider`; si es simulada se bloquea el marcaje y se avisa al administrador.
-- **Prueba de vida:** ML Kit exige parpadeo o giro de cabeza antes de aceptar el rostro.
+- **Identidad y prueba de vida:** el rostro se compara con la huella facial registrada del colaborador (128 números, sin guardar fotos) y ML Kit exige parpadeo y giro de cabeza.
 - **Hora del servidor:** los marcajes se guardan con `FieldValue.serverTimestamp()`; cambiar la hora del celular no sirve.
 - **Reglas de Firestore (`firestore.rules`):** aislamiento entre empresas, marcajes inmutables para el colaborador, mínimo 60 s entre marcajes, validación de DNI (8 dígitos), C.E. (9) y celular (9, empieza con 9), y el plan VIP solo se cambia desde la consola.
 - **App Check (Play Integrity):** solo la app oficial puede hablar con Firebase.
@@ -111,7 +123,7 @@ El colaborador marca su asistencia desde el celular y la app verifica que **es �
 | Backend (gratis) | Firebase Auth (Google), Cloud Firestore, Remote Config, App Check, Cloud Messaging |
 | Dispositivo | CameraX + ML Kit Face Detection, FusedLocationProvider + fórmula de Haversine, DataStore cifrado |
 | Mapas y actualizaciones | Google Maps Compose (solo administrador), Play In-App Updates |
-| Build | Gradle 9.3.1, AGP 8.13.2, Kotlin 2.2.20, minSdk 24, targetSdk 35 |
+| Build | Gradle 9.3.1, AGP 8.13.2, Kotlin 2.2.20, minSdk 24, targetSdk 36 |
 
 ## Estructura
 
@@ -148,9 +160,21 @@ docs/eliminar-cuenta.html  # página pública para solicitar la eliminación de 
 
 Sin `google-services.json` la app compila y muestra una pantalla con estos pasos.
 
-## Remote Config (plan VIP)
+## Remote Config (plan Premium)
 
-La app se lanza gratis y puede activar un plan VIP más adelante sin publicar una actualización:
+**Estado actual: Premium en pausa.** Con `premium_enabled = false` todas las funciones (reconocimiento facial, pagos al equipo y por cobrar) son gratis para todas las empresas, y no se muestran el plan, la prueba ni los avisos. Para reactivarlo sin publicar otra versión:
+
+1. En Remote Config cambia `premium_enabled` a `true`.
+2. En `firestore.rules` cambia `premiumEnPausa()` para que devuelva `false` y publica las reglas.
+
+Al reactivarlo, cada empresa recibe su prueba gratis de `premium_trial_days` días desde ese momento, y después se suscribe con Google Play (producto `marcaya_premium`).
+
+| Parámetro | Valor inicial | Para qué sirve |
+| :-- | :-- | :-- |
+| `premium_enabled` | `false` | Activa el modelo Premium (prueba + suscripción). En `false`, todo es gratis |
+| `premium_trial_days` | `30` | Días de prueba gratis de Premium para cada empresa |
+
+Parámetros del muro de suscripción anterior (VIP), que siguen disponibles:
 
 | Parámetro | Valor inicial | Para qué sirve |
 | :-- | :-- | :-- |
@@ -166,7 +190,7 @@ La licencia se activa cambiando `empresas/{adminId}.plan` a `"VIP"` desde la con
 
 ## Datos en Firestore
 
-`usuarios`, `empresas`, `codigos` (código ADM → empresa), `marcajes` (hora del servidor, distancia y `validacionFacial`), `justificaciones` y `alertas`. Las consultas solo usan filtros de igualdad, así que no hace falta crear índices compuestos.
+`usuarios`, `empresas`, `codigos` (código ADM → empresa), `marcajes` (hora del servidor, distancia y `validacionFacial`), `justificaciones`, `alertas`, `descuentos`, `pagos` (cierres de pago y confirmación del colaborador) y `rostros` (huella facial de 128 números, sin fotos). Las consultas solo usan filtros de igualdad, así que no hace falta crear índices compuestos.
 
 ## Autor
 

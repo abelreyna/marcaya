@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.login
 
+import com.juanreyna.registrotiempo.util.tr
+
 import androidx.compose.runtime.remember
 import com.juanreyna.registrotiempo.ui.admin.jornadasValidas
 import com.juanreyna.registrotiempo.ui.admin.toleranciaValida
@@ -85,16 +87,16 @@ fun LoginScreen(estado: EstadoSesion, alIniciar: (Activity, Boolean) -> Unit) {
         Isotipo(150.dp)
         Spacer(Modifier.height(20.dp))
         Text(
-            "Marcaya", color = Color.White, textAlign = TextAlign.Center,
+            tr("Marcaya"), color = Color.White, textAlign = TextAlign.Center,
             style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Black
         )
         Text(
-            "Marca tu asistencia en un segundo", color = Color(0xFF2EE6A6), textAlign = TextAlign.Center,
+            tr("Marca tu asistencia en un segundo"), color = Color(0xFF2EE6A6), textAlign = TextAlign.Center,
             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "Rostro · GPS · Planilla Perú", color = Color.White.copy(alpha = 0.75f),
+            tr("Rostro · GPS · Planilla Perú"), color = Color.White.copy(alpha = 0.75f),
             textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium
         )
         Spacer(Modifier.weight(1f))
@@ -109,7 +111,7 @@ fun LoginScreen(estado: EstadoSesion, alIniciar: (Activity, Boolean) -> Unit) {
             else {
                 Text("G", fontWeight = FontWeight.Black, color = Color.White, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.width(12.dp))
-                Text("Continuar con Google", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                Text(tr("Continuar con Google"), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -117,7 +119,7 @@ fun LoginScreen(estado: EstadoSesion, alIniciar: (Activity, Boolean) -> Unit) {
             Modifier.fillMaxWidth().clickable { recordarme = !recordarme }.padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Mantener sesión iniciada (Recordarme)", Modifier.weight(1f), color = Color.White)
+            Text(tr("Mantener sesión iniciada (Recordarme)"), Modifier.weight(1f), color = Color.White)
             Switch(
                 checked = recordarme, onCheckedChange = { recordarme = it },
                 colors = SwitchDefaults.colors(checkedTrackColor = Teal, checkedThumbColor = Color.White)
@@ -128,7 +130,7 @@ fun LoginScreen(estado: EstadoSesion, alIniciar: (Activity, Boolean) -> Unit) {
             Text(it, color = Color(0xFFFFB4AB), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.height(28.dp))
-        Text("© 2026 Juan Abel Reyna Gonzales", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall)
+        Text(tr("© 2026 Juan Abel Reyna Gonzales"), color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall)
         Spacer(Modifier.height(16.dp))
     }
 }
@@ -155,7 +157,7 @@ private fun TarjetaRol(titulo: String, descripcion: String, icono: ImageVector, 
 private fun Campo(valor: String, alCambiar: (String) -> Unit, etiqueta: String, teclado: KeyboardOptions = KeyboardOptions.Default, obligatorio: Boolean = false) {
     OutlinedTextField(
         valor, alCambiar,
-        label = { Text(if (obligatorio) "Obligatorio · $etiqueta" else etiqueta) },
+        label = { Text(if (obligatorio) tr("Obligatorio · {0}", etiqueta) else etiqueta) },
         keyboardOptions = teclado, singleLine = true, shape = FormaCampo,
         colors = if (obligatorio) OutlinedTextFieldDefaults.colors(
             unfocusedContainerColor = Color.White, focusedContainerColor = Color.White,
@@ -180,10 +182,10 @@ internal fun CampoDigitos(
         supportingText = {
             Row {
                 Text(
-                    if (error) "Debe tener exactamente $digitos dígitos${ayuda?.let { " · $it" } ?: ""}" else ayuda ?: "$digitos dígitos",
+                    if (error) tr("Debe tener exactamente {0} dígitos{1}", digitos, ayuda?.let { " · ${it}" } ?: "") else ayuda ?: tr("{0} dígitos", digitos),
                     Modifier.weight(1f)
                 )
-                Text("${valor.length}/$digitos", color = if (valor.length == digitos && !error) Teal else TextoSecundario)
+                Text("${valor.length}/${digitos}", color = if (valor.length == digitos && !error) Teal else TextoSecundario)
             }
         },
         modifier = Modifier.fillMaxWidth()
@@ -210,22 +212,22 @@ fun RegistroScreen(
     var tolerancia by rememberSaveable { mutableStateOf(Horario().toleranciaMin.toString()) }
     var sshh by rememberSaveable { mutableStateOf(false) }
 
-    MarcoPantalla("Crear Cuenta", subtitulo = "Selección de rol y datos", alVolver = alVolver) {
+    MarcoPantalla(tr("Crear Cuenta"), subtitulo = tr("Selección de rol y datos"), alVolver = alVolver) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TarjetaRol("Administrador", "Gestiona equipo, geocercas y planilla", Icons.Default.AssignmentInd, esAdmin == true, Modifier.weight(1f)) { esAdmin = true }
-                TarjetaRol("Colaborador", "Marca asistencia y revisa tus pagos", Icons.Default.Engineering, esAdmin == false, Modifier.weight(1f)) { esAdmin = false }
+                TarjetaRol(tr("Administrador"), tr("Gestiona equipo, geocercas y planilla"), Icons.Default.AssignmentInd, esAdmin == true, Modifier.weight(1f)) { esAdmin = true }
+                TarjetaRol(tr("Colaborador"), tr("Marca asistencia y revisa tus pagos"), Icons.Default.Engineering, esAdmin == false, Modifier.weight(1f)) { esAdmin = false }
             }
             when (esAdmin) {
                 true -> {
-                    Campo(nombre, { nombre = it }, "Nombre Completo")
-                    Campo(empresa, { empresa = it }, "Razón Social / Nombre comercial")
-                    Seccion("Horario de trabajo de tus colaboradores", borde = Color(0xFFD5DCE5)) {
+                    Campo(nombre, { nombre = it }, tr("Nombre Completo"))
+                    Campo(empresa, { empresa = it }, tr("Razón Social / Nombre comercial"))
+                    Seccion(tr("Horario de trabajo de tus colaboradores"), borde = Color(0xFFD5DCE5)) {
                         Text(
-                            "Se asignará automáticamente a cada colaborador que se registre con tu código. Puedes cambiarlo cuando quieras en la pestaña Horarios.",
+                            tr("Se asignará automáticamente a cada colaborador que se registre con tu código. Puedes cambiarlo cuando quieras en la pestaña Horarios."),
                             style = MaterialTheme.typography.bodySmall, color = TextoSecundario
                         )
                         CamposHorario(horario, tolerancia, { horario = it }, { tolerancia = it })
@@ -240,35 +242,35 @@ fun RegistroScreen(
                             colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = Teal)
                         )
                         Column(Modifier.weight(1f)) {
-                            Text("¿Desea activar el permiso a SS.HH. para sus colaboradores?", fontWeight = FontWeight.SemiBold)
+                            Text(tr("¿Desea activar el permiso a SS.HH. para sus colaboradores?"), fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Aparece un botón para marcar la ida y el regreso de los servicios higiénicos. Ese tiempo queda en pausa y no se paga. Puedes cambiarlo luego en la pestaña Equipo.",
+                                tr("Aparece un botón para marcar la ida y el regreso de los servicios higiénicos. Ese tiempo queda en pausa y no se paga. Puedes cambiarlo luego en la pestaña Equipo."),
                                 style = MaterialTheme.typography.bodySmall, color = TextoSecundario
                             )
                         }
                     }
-                    Text("Se generará tu Código de Administrador (ej. ADM-8392-X). Plan inicial: FREE.", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
-                    BotonPill("Crear Cuenta", { alRegistrarAdmin(nombre.trim(), empresa.trim(), horario.copy(toleranciaMin = tolerancia.toInt()), sshh) },
+                    Text(tr("Se generará tu Código de Administrador (ej. ADM-8392-X). Plan inicial: FREE."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                    BotonPill(tr("Crear Cuenta"), { alRegistrarAdmin(nombre.trim(), empresa.trim(), horario.copy(toleranciaMin = tolerancia.toInt()), sshh) },
                         enabled = !estado.procesando && nombre.isNotBlank() && empresa.isNotBlank() && horario.jornadasValidas() && toleranciaValida(tolerancia))
                 }
                 false -> {
-                    Campo(nombre, { nombre = it }, "Nombre Completo")
+                    Campo(nombre, { nombre = it }, tr("Nombre Completo"))
                     SelectorDocumento(tipoDoc, { t -> tipoDoc = t; dni = t.limpiar(dni) })
                     tipoDoc?.let { t ->
-                        CampoDigitos(dni, { dni = t.limpiar(it) }, "Número de ${t.etiqueta}", t.digitos,
+                        CampoDigitos(dni, { dni = t.limpiar(it) }, tr("Número de {0}", t.etiqueta), t.digitos,
                             error = dni.isNotEmpty() && dni.length < t.digitos)
                     }
-                    CampoDigitos(telefono, { telefono = Celular.limpiar(it) }, "Número de celular", Celular.DIGITOS,
+                    CampoDigitos(telefono, { telefono = Celular.limpiar(it) }, tr("Número de celular"), Celular.DIGITOS,
                         error = telefono.isNotEmpty() && !Celular.esValido(telefono) && (telefono.length == Celular.DIGITOS || telefono.first() != '9'),
-                        prefijo = "+51 ", ayuda = "Debe empezar con 9", teclado = KeyboardType.Phone)
-                    Campo(codigo, { codigo = it.uppercase().take(10) }, "Código de Administrador",
+                        prefijo = "+51 ", ayuda = tr("Debe empezar con 9"), teclado = KeyboardType.Phone)
+                    Campo(codigo, { codigo = it.uppercase().take(10) }, tr("Código de Administrador"),
                         KeyboardOptions(capitalization = KeyboardCapitalization.Characters), obligatorio = true)
-                    Text("Proporcionado por tu jefe (formato ADM-XXXX-X).", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
-                    BotonPill("Registrarse", { tipoDoc?.let { alRegistrarColaborador(nombre.trim(), it, dni, telefono, codigo.trim()) } },
+                    Text(tr("Proporcionado por tu jefe (formato ADM-XXXX-X)."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                    BotonPill(tr("Registrarse"), { tipoDoc?.let { alRegistrarColaborador(nombre.trim(), it, dni, telefono, codigo.trim()) } },
                         enabled = !estado.procesando && nombre.isNotBlank() && tipoDoc?.esValido(dni) == true && Celular.esValido(telefono) &&
                             codigo.matches(Regex("ADM-\\d{4}-[A-Z]")))
                 }
-                null -> Text("Elige cómo usarás la aplicación.", color = TextoSecundario)
+                null -> Text(tr("Elige cómo usarás la aplicación."), color = TextoSecundario)
             }
             if (estado.procesando) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), color = Teal)
             estado.error?.let { Text(it, color = Rojo) }
@@ -285,7 +287,7 @@ fun FirebaseSinConfigurarScreen() {
     ) {
         Isotipo(110.dp)
         Spacer(Modifier.height(16.dp))
-        Seccion("Firebase pendiente de configurar") {
+        Seccion(tr("Firebase pendiente de configurar")) {
             Text(
                 """
                 1. Crea un proyecto en console.firebase.google.com (Plan Spark).

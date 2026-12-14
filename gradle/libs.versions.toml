@@ -20,6 +20,8 @@ playMaps = "19.2.0"
 mapsCompose = "6.4.1"
 mlkitFace = "16.1.7"
 camerax = "1.4.2"
+litert = "1.4.2"
+billing = "9.2.1"
 appUpdate = "2.1.0"
 junit = "4.13.2"
 concurrentFutures = "1.2.0"
@@ -58,6 +60,8 @@ play-services-location = { group = "com.google.android.gms", name = "play-servic
 play-services-maps = { group = "com.google.android.gms", name = "play-services-maps", version.ref = "playMaps" }
 maps-compose = { group = "com.google.maps.android", name = "maps-compose", version.ref = "mapsCompose" }
 mlkit-face = { group = "com.google.mlkit", name = "face-detection", version.ref = "mlkitFace" }
+billing = { group = "com.android.billingclient", name = "billing", version.ref = "billing" }
+litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "litert" }
 camerax-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }
 camerax-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
 camerax-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }

@@ -25,7 +25,7 @@
 <body>
 <header>
   <h1>Política de Privacidad de Marcaya</h1>
-  <p>Vigente desde el 25 de noviembre de 2026 · Juan Abel Reyna Gonzales</p>
+  <p>Vigente desde el 12 de diciembre de 2026 · Actualizada el 14 de diciembre de 2026 · Juan Abel Reyna Gonzales</p>
 </header>
 <main>
   <section>
@@ -43,6 +43,7 @@
       <tr><td>Ubicación precisa (GPS) en el momento de marcar</td><td>Comprobar que estás dentro de la zona de trabajo y calcular la distancia en metros. Solo se lee al marcar, con la app abierta; no se hace seguimiento en segundo plano.</td></tr>
       <tr><td>Hora de cada marcaje (hora del servidor)</td><td>Registrar ingreso, descanso y salida, y calcular horas trabajadas.</td></tr>
       <tr><td>Tarifa, sueldo, régimen laboral, sistema de pensiones, descuentos y justificaciones</td><td>Calcular el pago y la boleta, y gestionar incidencias.</td></tr>
+      <tr><td>Pagos registrados por tu empleador: periodo pagado, monto, medio de pago (efectivo, Yape, Plin, transferencia), número de operación y nota opcional, y tu confirmación u observación</td><td>Llevar el control de lo pagado y lo que queda por cobrar, y emitir la constancia de pago.</td></tr>
       <tr><td>Foto de perfil opcional</td><td>Mostrarla en tu perfil. Solo si tú la eliges.</td></tr>
       <tr><td>Nombre comercial, RUC y razón social (administradores)</td><td>Identificar a la empresa en reportes y planillas.</td></tr>
       <tr><td>Identificadores técnicos (token de notificaciones, verificación de integridad de la app)</td><td>Enviar notificaciones y proteger el servicio contra fraudes.</td></tr>
@@ -52,7 +53,8 @@
   <section>
     <h2>3. Cámara y reconocimiento de rostro</h2>
     <div class="destacado">
-      <p><strong>No guardamos ninguna imagen de tu rostro.</strong> Al marcar, la cámara frontal comprueba en tu propio celular que hay una persona real (parpadeo y giro de cabeza) con Google ML Kit. La imagen se analiza en la memoria del teléfono y se descarta al instante. No se sube a servidores, no se crea una plantilla biométrica y no se identifica a la persona: solo se guarda el resultado «verificación correcta».</p>
+      <p><strong>No guardamos ninguna imagen de tu rostro.</strong> Al marcar, la cámara frontal primero confirma en tu propio celular que eres el colaborador de la cuenta y luego que hay una persona real (parpadeo y giro de cabeza, con Google ML Kit). Las imágenes se analizan en la memoria del teléfono y se descartan al instante; no se suben a servidores.</p>
+      <p><strong>Huella facial (dato biométrico).</strong> Para confirmar tu identidad, la primera vez que marcas y solo con tu consentimiento expreso, la app calcula en tu celular una huella facial: una lista de 128 números que no permite reconstruir tu imagen. Esa huella se guarda en nuestra base de datos (Google Cloud Firestore) vinculada a tu cuenta y se usa únicamente para verificar tu asistencia. Solo tú y tu empleador pueden acceder a ella; tu empleador puede borrarla en cualquier momento (y se borra al desvincularte o eliminar tu cuenta). Puedes revocar tu consentimiento pidiéndole a tu empleador que la borre o escribiendo al correo de contacto; sin huella registrada no podrás marcar con verificación facial. Tratamos este dato sensible conforme a la Ley N.° 29733 de Protección de Datos Personales.</p>
     </div>
   </section>
 

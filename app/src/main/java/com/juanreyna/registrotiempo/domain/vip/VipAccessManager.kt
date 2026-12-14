@@ -6,8 +6,12 @@ data class VipConfig(
     val warningDaysBefore: Long = 15,
     val monthlyPrice: String = "S/ 29.90 / mes",
     val annualPrice: String = "S/ 290.00 / año",
+    val quarterlyPrice: String = "S/ 79.90 / trimestre",
+    val semiannualPrice: String = "S/ 149.90 / semestre",
     val promoMessage: String = "Disfruta de todas las funciones gratis...",
-    val isHardBlock: Boolean = false
+    val isHardBlock: Boolean = false,
+    /** Días de prueba gratuita de Premium para cada empresa (0 = no se conceden nuevas pruebas). */
+    val premiumTrialDays: Long = 30
 )
 
 enum class AccessStatus {

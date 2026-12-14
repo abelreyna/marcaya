@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.components
 
+import com.juanreyna.registrotiempo.util.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,45 +49,45 @@ fun DialogoEliminarCuenta(
     var texto by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { if (!procesando) alCerrar() },
-        title = { Text(if (esAdmin) "Eliminar empresa y cuenta" else "Eliminar mi cuenta", color = Rojo, fontWeight = FontWeight.Bold) },
+        title = { Text(if (esAdmin) tr("Eliminar empresa y cuenta") else tr("Eliminar mi cuenta"), color = Rojo, fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (esAdmin) {
-                    Text("Se borrará de forma permanente:", fontWeight = FontWeight.SemiBold)
-                    Text("• Tu empresa, su Código de Administrador y la zona de trabajo\n• Todos los marcajes, justificaciones y alertas del equipo\n• Tu cuenta de administrador")
-                    Text("Tus colaboradores quedarán desvinculados (sin perder su cuenta) y podrán unirse a otra empresa.")
+                    Text(tr("Se borrará de forma permanente:"), fontWeight = FontWeight.SemiBold)
+                    Text(tr("• Tu empresa, su Código de Administrador y la zona de trabajo\n• Todos los marcajes, justificaciones y alertas del equipo\n• Tu cuenta de administrador"))
+                    Text(tr("Tus colaboradores quedarán desvinculados (sin perder su cuenta) y podrán unirse a otra empresa."))
                     Text(
-                        "Importante: la ley peruana obliga a conservar los registros de asistencia y planillas. Antes de continuar, exporta tus reportes (PDF / Excel) desde la pestaña Reportes.",
+                        tr("Importante: la ley peruana obliga a conservar los registros de asistencia y planillas. Antes de continuar, exporta tus reportes (PDF / Excel) desde la pestaña Reportes."),
                         color = Rojo, style = MaterialTheme.typography.bodySmall
                     )
                 } else {
-                    Text("Se borrará de forma permanente:", fontWeight = FontWeight.SemiBold)
-                    Text("• Tu perfil: nombre, DNI, teléfono y foto\n• Tu acceso a la app con esta cuenta de Google")
+                    Text(tr("Se borrará de forma permanente:"), fontWeight = FontWeight.SemiBold)
+                    Text(tr("• Tu perfil: nombre, DNI, teléfono y foto\n• Tu acceso a la app con esta cuenta de Google"))
                     Text(
-                        "Tus marcajes y justificaciones quedan en poder de tu empleador como registro de asistencia, que la ley le obliga a conservar.",
+                        tr("Tus marcajes y justificaciones quedan en poder de tu empleador como registro de asistencia, que la ley le obliga a conservar."),
                         style = MaterialTheme.typography.bodySmall, color = TextoSecundario
                     )
                 }
-                Text("Después podrás volver a registrarte con la misma cuenta de Google, como una cuenta nueva.", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
-                Text("Se te pedirá elegir de nuevo tu cuenta de Google para confirmar.", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                Text(tr("Después podrás volver a registrarte con la misma cuenta de Google, como una cuenta nueva."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                Text(tr("Se te pedirá elegir de nuevo tu cuenta de Google para confirmar."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
                 OutlinedTextField(
                     texto, { texto = it.uppercase().take(12) }, Modifier.fillMaxWidth(), enabled = !procesando,
-                    label = { Text("Escribe $PALABRA para confirmar") }, singleLine = true, shape = FormaCampo,
+                    label = { Text(tr("Escribe {0} para confirmar", PALABRA)) }, singleLine = true, shape = FormaCampo,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters)
                 )
                 if (procesando) Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text(progreso ?: "Procesando…", style = MaterialTheme.typography.bodySmall)
+                    Text(progreso ?: tr("Procesando…"), style = MaterialTheme.typography.bodySmall)
                 }
                 error?.let { Text(it, color = Rojo, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
             TextButton(onClick = alConfirmar, enabled = !procesando && texto.trim() == PALABRA) {
-                Text(if (esAdmin) "Eliminar todo" else "Eliminar mi cuenta", color = if (!procesando && texto.trim() == PALABRA) Rojo else TextoSecundario)
+                Text(if (esAdmin) tr("Eliminar todo") else tr("Eliminar mi cuenta"), color = if (!procesando && texto.trim() == PALABRA) Rojo else TextoSecundario)
             }
         },
-        dismissButton = { TextButton(onClick = alCerrar, enabled = !procesando) { Text("Cancelar") } }
+        dismissButton = { TextButton(onClick = alCerrar, enabled = !procesando) { Text(tr("Cancelar")) } }
     )
 }

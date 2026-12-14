@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.components
 
+import com.juanreyna.registrotiempo.util.tr
+
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
@@ -82,7 +84,7 @@ val DegradadoMarino = Brush.verticalGradient(listOf(AzulMarino, AzulMarinoClaro)
 
 @Composable
 fun Isotipo(tamano: Dp = 96.dp) {
-    Image(painterResource(R.drawable.ic_isotipo), contentDescription = "Isotipo", modifier = Modifier.size(tamano))
+    Image(painterResource(R.drawable.ic_isotipo), contentDescription = tr("Isotipo"), modifier = Modifier.size(tamano))
 }
 
 /**
@@ -110,7 +112,7 @@ fun MarcoPantalla(
             Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (alVolver != null) IconButton(onClick = alVolver) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver", tint = Color.White) }
+            if (alVolver != null) IconButton(onClick = alVolver) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Volver"), tint = Color.White) }
             else Spacer(Modifier.width(8.dp))
             if (avatar != null) { Avatar(avatar, 44.dp, foto = avatarFoto, alTocar = alTocarAvatar); Spacer(Modifier.width(12.dp)) }
             Column(Modifier.weight(1f), horizontalAlignment = if (centrado) Alignment.CenterHorizontally else Alignment.Start) {
@@ -148,7 +150,7 @@ fun Avatar(
             .then(if (alTocar != null) Modifier.clickable(onClick = alTocar) else Modifier),
         contentAlignment = Alignment.Center
     ) {
-        if (imagen != null) Image(imagen, "Foto de perfil de $nombre", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (imagen != null) Image(imagen, tr("Foto de perfil de {0}", nombre), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Text(iniciales, color = AzulMarino, fontWeight = FontWeight.Bold, fontSize = (tamano.value * 0.36f).sp)
     }
 }
@@ -267,7 +269,7 @@ fun ChipEstado(estado: EstadoColaborador, sufijo: String? = null) {
     val c = colorEstado(estado)
     val relleno = estado == EstadoColaborador.DENTRO_AREA
     Text(
-        estado.etiqueta + (sufijo?.let { " ($it)" } ?: ""),
+        estado.etiqueta + (sufijo?.let { " (${it})" } ?: ""),
         Modifier.clip(RoundedCornerShape(50))
             .background(if (relleno) c else c.copy(alpha = 0.14f))
             .padding(horizontal = 10.dp, vertical = 3.dp),
@@ -320,7 +322,7 @@ fun TarjetaAviso(
             Text(detalle, style = MaterialTheme.typography.bodySmall)
         }
         if (alDescartar != null) androidx.compose.material3.IconButton(onClick = alDescartar, modifier = Modifier.size(32.dp)) {
-            Icon(androidx.compose.material.icons.Icons.Default.Close, "Marcar como leída", tint = TextoSecundario, modifier = Modifier.size(18.dp))
+            Icon(androidx.compose.material.icons.Icons.Default.Close, tr("Marcar como leída"), tint = TextoSecundario, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -383,8 +385,8 @@ fun BannerVip(mensaje: String, alVer: () -> Unit, alCerrar: (() -> Unit)?) {
     ) {
         Icon(Icons.Default.WorkspacePremium, null, tint = Ambar)
         Text(mensaje, Modifier.weight(1f).padding(8.dp), style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = alVer) { Text("Ver VIP") }
-        if (alCerrar != null) IconButton(onClick = alCerrar) { Icon(Icons.Default.Close, "Cerrar") }
+        TextButton(onClick = alVer) { Text(tr("Ver Premium")) }
+        if (alCerrar != null) IconButton(onClick = alCerrar) { Icon(Icons.Default.Close, tr("Cerrar")) }
     }
 }
 
@@ -408,4 +410,4 @@ fun coloresCampo() = OutlinedTextFieldDefaults.colors(
 
 val FormaCampo = RoundedCornerShape(14.dp)
 
-fun dinero(simbolo: String, valor: Double) = "$simbolo %,.2f".format(valor)
+fun dinero(simbolo: String, valor: Double) = "${simbolo} %,.2f".format(valor)

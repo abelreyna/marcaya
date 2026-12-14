@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.ayuda
 
+import com.juanreyna.registrotiempo.util.tr
+
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -83,8 +85,8 @@ fun GuiaUsoScreen(esAdmin: Boolean, alVolver: () -> Unit, alVerRecorrido: () -> 
     val buscando = busqueda.isNotBlank()
 
     MarcoPantalla(
-        "Guía de uso",
-        subtitulo = if (esAdmin) "Manual del Administrador" else "Manual del Colaborador",
+        tr("Guía de uso"),
+        subtitulo = if (esAdmin) tr("Manual del Administrador") else tr("Manual del Colaborador"),
         alVolver = alVolver
     ) {
         LazyColumn(
@@ -95,15 +97,15 @@ fun GuiaUsoScreen(esAdmin: Boolean, alVolver: () -> Unit, alVerRecorrido: () -> 
             item {
                 OutlinedTextField(
                     busqueda, { busqueda = it }, Modifier.fillMaxWidth(),
-                    placeholder = { Text("Buscar: horario, descuento, rostro…") },
+                    placeholder = { Text(tr("Buscar: horario, descuento, rostro…")) },
                     leadingIcon = { Icon(Icons.Default.Search, null) },
-                    trailingIcon = { if (buscando) IconButton({ busqueda = "" }) { Icon(Icons.Default.Close, "Borrar") } },
+                    trailingIcon = { if (buscando) IconButton({ busqueda = "" }) { Icon(Icons.Default.Close, tr("Borrar")) } },
                     singleLine = true, shape = RoundedCornerShape(28.dp), colors = coloresCampo()
                 )
             }
             if (!buscando) {
                 item { TarjetaRecorrido(alVerRecorrido) }
-                item { Text("¿Qué ganas usando Marcaya?", fontWeight = FontWeight.Bold, color = AzulMarino, style = MaterialTheme.typography.titleMedium) }
+                item { Text(tr("¿Qué ganas usando Marcaya?"), fontWeight = FontWeight.Bold, color = AzulMarino, style = MaterialTheme.typography.titleMedium) }
                 items(ContenidoManual.beneficios(esAdmin)) { b ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(TealClaro).padding(14.dp),
@@ -119,7 +121,7 @@ fun GuiaUsoScreen(esAdmin: Boolean, alVolver: () -> Unit, alVerRecorrido: () -> 
                 }
             }
             if (capitulos.isEmpty()) item {
-                Text("No encontramos «$busqueda». Prueba con otra palabra.", Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center, color = TextoSecundario)
+                Text(tr("No encontramos «{0}». Prueba con otra palabra.", busqueda), Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center, color = TextoSecundario)
             }
             capitulos.forEach { cap ->
                 item(key = "cap-${cap.titulo}") {
@@ -133,7 +135,7 @@ fun GuiaUsoScreen(esAdmin: Boolean, alVolver: () -> Unit, alVerRecorrido: () -> 
             }
             item {
                 Text(
-                    "¿Te quedó alguna duda? Escríbenos desde Ajustes → Soporte técnico.",
+                    tr("¿Te quedó alguna duda? Escríbenos desde Ajustes → Soporte técnico."),
                     Modifier.fillMaxWidth().padding(vertical = 12.dp), textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall, color = TextoSecundario
                 )
@@ -151,10 +153,10 @@ private fun TarjetaRecorrido(alVer: () -> Unit) {
         Icon(Icons.AutoMirrored.Filled.MenuBook, null, tint = Color(0xFF2EE6A6), modifier = Modifier.size(32.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("Recorrido rápido", color = Color.White, fontWeight = FontWeight.Bold)
-            Text("Lo esencial en 5 pasos, en menos de un minuto.", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+            Text(tr("Recorrido rápido"), color = Color.White, fontWeight = FontWeight.Bold)
+            Text(tr("Lo esencial en 5 pasos, en menos de un minuto."), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
         }
-        Text("Ver", color = Color(0xFF2EE6A6), fontWeight = FontWeight.Bold)
+        Text(tr("Ver"), color = Color(0xFF2EE6A6), fontWeight = FontWeight.Bold)
     }
 }
 
@@ -216,10 +218,10 @@ fun RecorridoBienvenida(esAdmin: Boolean, alVerGuia: () -> Unit, alCerrar: () ->
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (esAdmin) "Bienvenido, Administrador" else "Bienvenido a Marcaya",
+                    if (esAdmin) tr("Bienvenido, Administrador") else tr("Bienvenido a Marcaya"),
                     Modifier.weight(1f), color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.SemiBold
                 )
-                TextButton(alCerrar) { Text("Omitir", color = Color.White) }
+                TextButton(alCerrar) { Text(tr("Omitir"), color = Color.White) }
             }
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { i ->
                 val p = pasos[i]
@@ -246,11 +248,11 @@ fun RecorridoBienvenida(esAdmin: Boolean, alVerGuia: () -> Unit, alCerrar: () ->
                 }
             }
             if (ultimo) {
-                BotonPill("Ver guía completa", alVerGuia, icono = Icons.AutoMirrored.Filled.MenuBook)
+                BotonPill(tr("Ver guía completa"), alVerGuia, icono = Icons.AutoMirrored.Filled.MenuBook)
                 Spacer(Modifier.height(8.dp))
-                TextButton(alCerrar, Modifier.fillMaxWidth()) { Text("Empezar a usar Marcaya", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                TextButton(alCerrar, Modifier.fillMaxWidth()) { Text(tr("Empezar a usar Marcaya"), color = Color.White, fontWeight = FontWeight.SemiBold) }
             } else {
-                BotonPill("Siguiente", { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } })
+                BotonPill(tr("Siguiente"), { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } })
                 Spacer(Modifier.height(56.dp))
             }
         }

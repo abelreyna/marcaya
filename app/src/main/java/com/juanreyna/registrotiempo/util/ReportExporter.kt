@@ -162,6 +162,45 @@ object ReportExporter {
         return f
     }
 
+    /** Constancia de pago (Premium): periodo pagado, horas, descuentos, monto, medio de pago y estado de confirmación. */
+    fun constanciaPagoPdf(context: Context, empresa: Empresa, p: com.juanreyna.registrotiempo.domain.model.Pago): File {
+        val l = Lienzo(PdfDocument()).apply { nuevaPagina() }
+        val mon = empresa.moneda.simbolo
+        l.linea("CONSTANCIA DE PAGO", l.titulo, salto = 22f)
+        l.linea(empresa.razonSocial.ifBlank { empresa.nombreComercial }, l.negrita)
+        if (empresa.ruc.isNotBlank()) l.linea("RUC: ${empresa.ruc}")
+        l.linea("N.° de constancia: ${p.id.take(10).uppercase()}   Registrada: ${p.creadoMillis?.let { "${Fechas.fechaCorta(Fechas.fechaDe(it))} ${Fechas.hhmm(it)}" } ?: "—"}")
+        l.separador()
+        l.fila("Colaborador", p.colaboradorNombre, l.negrita)
+        l.fila("Periodo pagado", "del ${Fechas.fechaCorta(p.desde)} al ${Fechas.fechaCorta(p.hasta)}")
+        l.fila("Días trabajados", "${p.dias}")
+        l.fila("Horas efectivas", Fechas.duracion(p.minutos))
+        l.separador()
+        l.fila("Ganado por horas", m(mon, p.bruto))
+        if (p.descuentos > 0) l.fila("Descuentos del empleador", "- ${m(mon, p.descuentos)}")
+        l.fila("Monto calculado", m(mon, p.calculado))
+        if (kotlin.math.abs(p.ajuste) >= 0.01) l.fila(if (p.ajuste > 0) "Ajuste a favor (bono / redondeo)" else "Ajuste en contra", m(mon, p.ajuste))
+        l.separador()
+        l.fila("MONTO PAGADO", m(mon, p.monto), l.verde)
+        l.fila("Medio de pago", p.metodo.etiqueta + (if (p.referencia.isNotBlank()) " · Op. ${p.referencia}" else ""))
+        if (p.nota.isNotBlank()) l.linea("Nota: ${p.nota}")
+        l.separador()
+        l.linea(
+            when (p.estado) {
+                com.juanreyna.registrotiempo.domain.model.EstadoPago.CONFIRMADO ->
+                    "Recepción CONFIRMADA por el colaborador en la app" + (p.respondidoMillis?.let { " el ${Fechas.fechaCorta(Fechas.fechaDe(it))} a las ${Fechas.hhmm(it)}" } ?: "") + "."
+                com.juanreyna.registrotiempo.domain.model.EstadoPago.OBSERVADO -> "Pago OBSERVADO por el colaborador: ${p.observacion}"
+                com.juanreyna.registrotiempo.domain.model.EstadoPago.PENDIENTE -> "Pendiente de confirmación del colaborador."
+            }, l.negrita
+        )
+        l.linea("")
+        l.linea("Con este pago queda saldado lo trabajado hasta el ${Fechas.fechaCorta(p.hasta)}; desde el día siguiente el contador empieza de cero.")
+        l.linea("Horas y montos calculados con los marcajes registrados con la hora oficial del servidor.", Paint(l.normal).apply { textSize = 8f })
+        val f = File(carpeta(context), "constancia_pago_${p.colaboradorNombre.substringBefore(" ").ifBlank { "colaborador" }}_${p.hasta}.pdf")
+        l.terminar(f)
+        return f
+    }
+
     /** Registro de control de asistencia (DS 004-2006-TR): fecha, hora de ingreso y salida por trabajador. */
     fun asistenciaSunafilPdf(context: Context, empresa: Empresa, resumenes: List<ResumenColaborador>, mesEtiqueta: String): File {
         val l = Lienzo(PdfDocument()).apply { nuevaPagina() }

@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.components
 
+import com.juanreyna.registrotiempo.util.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,7 +67,7 @@ fun colorEstadoIncidencia(e: EstadoIncidencia): Color = when (e) {
 }
 
 fun etiquetaEstado(i: Incidencia): String =
-    if (i.estado == EstadoIncidencia.NO_AUTORIZADA && i.tipo == TipoIncidencia.FALTA) "Falta no autorizada" else i.estado.etiqueta
+    if (i.estado == EstadoIncidencia.NO_AUTORIZADA && i.tipo == TipoIncidencia.FALTA) tr("Falta no autorizada") else i.estado.etiqueta
 
 /** Tarjeta de una incidencia: icono, título, fecha, detalle y estado; con nombre del colaborador si [mostrarNombre]. */
 @Composable
@@ -89,13 +91,13 @@ fun TarjetaIncidencia(i: Incidencia, mostrarNombre: Boolean = false, accion: (@C
                 if (mostrarNombre) Text(i.colaboradorNombre, style = MaterialTheme.typography.labelMedium, color = TextoSecundario)
                 Text(i.titulo, fontWeight = FontWeight.Bold, color = AzulMarino)
                 val (ds, d, m) = Fechas.partesFecha(i.fecha)
-                Text("$ds $d $m".trim(), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                Text("${ds} ${d} ${m}".trim(), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
             }
             ChipSimple(etiquetaEstado(i), color)
         }
         Text(i.detalle, style = MaterialTheme.typography.bodyMedium)
         i.justificacion?.let { j ->
-            Text("Motivo: ${j.motivo.etiqueta}" + if (j.detalle.isNotBlank()) " — ${j.detalle}" else "", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+            Text(tr("Motivo: {0}", j.motivo.etiqueta) + if (j.detalle.isNotBlank()) " — ${j.detalle}" else "", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
         }
         accion?.invoke()
     }
@@ -112,8 +114,8 @@ fun AvisoIncidencias(cantidad: Int, alTocar: () -> Unit) {
         Icon(Icons.Default.NotificationsActive, null, tint = Rojo)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(if (cantidad == 1) "Tienes 1 incidencia por justificar" else "Tienes $cantidad incidencias por justificar", fontWeight = FontWeight.Bold, color = Rojo)
-            Text("Toca para enviar tu justificación al empleador", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+            Text(if (cantidad == 1) tr("Tienes 1 incidencia por justificar") else tr("Tienes {0} incidencias por justificar", cantidad), fontWeight = FontWeight.Bold, color = Rojo)
+            Text(tr("Toca para enviar tu justificación al empleador"), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
         }
         Icon(Icons.Default.ChevronRight, null, tint = Rojo)
     }

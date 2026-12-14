@@ -9,9 +9,7 @@ import java.util.TimeZone
 /** Utilidades de fecha en zona horaria de Perú (America/Lima). La hora oficial siempre viene del servidor. */
 object Fechas {
     val zonaLima: TimeZone = TimeZone.getTimeZone("America/Lima")
-    private val localePe = Locale("es", "PE")
-
-    private fun fmt(patron: String) = SimpleDateFormat(patron, localePe).apply { timeZone = zonaLima }
+    private fun fmt(patron: String) = SimpleDateFormat(patron, I18n.locale).apply { timeZone = zonaLima }
 
     fun hoy(): String = fmt("yyyy-MM-dd").format(Date())
 
@@ -37,7 +35,12 @@ object Fechas {
     fun fechaCorta(fecha: String): String = fecha.split("-").takeIf { it.size == 3 }?.let { "${it[2]}/${it[1]}/${it[0]}" } ?: fecha
     fun mesActual(): String = fmt("yyyy-MM").format(Date())
     fun hora(millis: Long?): String = millis?.let { fmt("HH:mm:ss").format(Date(it)) } ?: "--:--"
-    fun fechaLarga(millis: Long): String = fmt("EEEE d 'de' MMMM, yyyy").format(Date(millis))
+    fun fechaLarga(millis: Long): String = fmt(when (I18n.actual) {
+        "en" -> "EEEE, MMMM d, yyyy"
+        "fr" -> "EEEE d MMMM yyyy"
+        "pt" -> "EEEE, d 'de' MMMM 'de' yyyy"
+        else -> "EEEE d 'de' MMMM, yyyy"
+    }).format(Date(millis))
     fun etiquetaMes(mes: String): String = runCatching {
         fmt("MMMM yyyy").format(fmt("yyyy-MM").parse(mes)!!).replaceFirstChar { it.uppercase() }
     }.getOrDefault(mes)
@@ -78,6 +81,33 @@ object Fechas {
         val (h, m) = hhmm.split(":").map { it.trim().toInt() }
         h * 60 + m
     }.getOrDefault(8 * 60)
+
+    /** "2026-12-12" + n días → "2026-12-12" desplazada (n puede ser negativo). */
+    fun sumarDias(fecha: String, n: Int): String {
+        val c = Calendar.getInstance(zonaLima).apply { time = fmt("yyyy-MM-dd").parse(fecha)!!; add(Calendar.DAY_OF_MONTH, n) }
+        return fmt("yyyy-MM-dd").format(c.time)
+    }
+
+    /** Días de [desde] a [hasta] ("yyyy-MM-dd"); negativo si [hasta] es anterior. */
+    fun diasEntre(desde: String, hasta: String): Int {
+        val a = fmt("yyyy-MM-dd").parse(desde)!!.time
+        val b = fmt("yyyy-MM-dd").parse(hasta)!!.time
+        return Math.round((b - a) / 86_400_000.0).toInt()
+    }
+
+    /** "2026-12-12" → "sáb 12/12". */
+    fun diaCorto(fecha: String): String = runCatching {
+        val d = fmt("yyyy-MM-dd").parse(fecha)!!
+        fmt("EEE dd/MM").format(d).replace(".", "")
+    }.getOrDefault(fecha)
+
+    /** Meses "yyyy-MM" de [desde] a [hasta], ambos incluidos. */
+    fun mesesEntre(desde: String, hasta: String): List<String> {
+        val res = mutableListOf<String>()
+        var m = desde.take(7)
+        while (m <= hasta.take(7) && res.size < 36) { res += m; m = mesSiguiente(m) }
+        return res
+    }
 
     fun duracion(minutos: Long): String = "%dh %02dm".format(minutos / 60, minutos % 60)
 }

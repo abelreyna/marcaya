@@ -1,5 +1,8 @@
 package com.juanreyna.registrotiempo.ui.admin
 
+import com.juanreyna.registrotiempo.util.tr
+
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import com.juanreyna.registrotiempo.domain.calc.PlanillaAvanzada
@@ -205,35 +208,44 @@ fun AdminScreen(
     var verNotificaciones by remember { mutableStateOf(false) }
     LaunchedEffect(mensaje) { mensaje?.let { snackbar.showSnackbar(it); vm.consumirMensaje() } }
 
-    val nombre = admin?.nombre?.substringBefore(" ")?.ifBlank { null } ?: "Administrador"
-    val titulos = listOf("Hola, $nombre", "Gestión de Colaboradores", "Zonas de Trabajo (Geocercas)", "Justificaciones", "Reportes SUNAFIL / Planilla", "Horarios de Trabajo")
+    // Pagos del equipo (Premium): pantalla completa sobre el panel
+    val pagosVm: com.juanreyna.registrotiempo.ui.pagos.PagosAdminViewModel = hiltViewModel()
+    var verPagos by rememberSaveable { mutableStateOf(false) }
+    val premium = ui.empresa?.esPremium() == true
+    if (verPagos && premium) {
+        com.juanreyna.registrotiempo.ui.pagos.PagosAdminScreen(pagosVm) { verPagos = false }
+        return
+    }
+
+    val nombre = admin?.nombre?.substringBefore(" ")?.ifBlank { null } ?: tr("Administrador")
+    val titulos = listOf(tr("Hola, {0}", nombre), tr("Gestión de Colaboradores"), tr("Zonas de Trabajo (Geocercas)"), tr("Justificaciones"), tr("Reportes SUNAFIL / Planilla"), tr("Horarios de Trabajo"))
     Box(Modifier.fillMaxSize()) {
         MarcoPantalla(
             titulo = titulos[pestana],
-            subtitulo = if (pestana == 0) "(Admin) · ${ui.empresa?.nombreComercial.orEmpty()}" else ui.empresa?.nombreComercial,
+            subtitulo = if (pestana == 0) tr("(Admin) · {0}", ui.empresa?.nombreComercial.orEmpty()) else ui.empresa?.nombreComercial,
             avatar = if (pestana == 0) admin?.nombre ?: "A" else null,
             avatarFoto = admin?.foto.orEmpty(),
             alTocarAvatar = alPerfil,
             acciones = {
                 IconButton(onClick = { verNotificaciones = true }) {
-                    androidx.compose.material3.BadgedBox(badge = { if (totalSinLeer > 0) androidx.compose.material3.Badge { Text(if (totalSinLeer > 99) "99+" else "$totalSinLeer") } }) {
-                        Icon(Icons.Default.Notifications, "Notificaciones", tint = Color.White)
+                    androidx.compose.material3.BadgedBox(badge = { if (totalSinLeer > 0) androidx.compose.material3.Badge { Text(if (totalSinLeer > 99) "99+" else "${totalSinLeer}") } }) {
+                        Icon(Icons.Default.Notifications, tr("Notificaciones"), tint = Color.White)
                     }
                 }
-                IconButton(onClick = alAjustes) { Icon(Icons.Default.Settings, "Ajustes", tint = Color.White) }
+                IconButton(onClick = alAjustes) { Icon(Icons.Default.Settings, tr("Ajustes"), tint = Color.White) }
             },
             pie = {
                 Column {
                     if (pestana == 0) BarraResumen(
-                        "Costo Estimado Hoy", dinero(ui.empresa?.moneda?.simbolo ?: "S/", ui.costoHoy),
-                        "Horas Totales", "%.1f hrs".format(ui.horasHoy)
+                        tr("Costo Estimado Hoy"), dinero(ui.empresa?.moneda?.simbolo ?: "S/", ui.costoHoy),
+                        tr("Horas Totales"), tr("%.1f hrs").format(ui.horasHoy)
                     )
                     NavInferior(
                         listOf(
-                            Triple("Panel", Icons.Default.Dashboard, 0), Triple("Equipo", Icons.Default.Groups, 1),
-                            Triple("Horarios", Icons.Default.Schedule, 5),
-                            Triple("Zonas", Icons.Default.Map, 2), Triple("Incid.", Icons.Default.Rule, 3),
-                            Triple("Reportes", Icons.Default.Assessment, 4)
+                            Triple(tr("Panel"), Icons.Default.Dashboard, 0), Triple(tr("Equipo"), Icons.Default.Groups, 1),
+                            Triple(tr("Horarios"), Icons.Default.Schedule, 5),
+                            Triple(tr("Zonas"), Icons.Default.Map, 2), Triple(tr("Incid."), Icons.Default.Rule, 3),
+                            Triple(tr("Reportes"), Icons.Default.Assessment, 4)
                         ), pestana, { pestana = it }, insignia = { if (it == 3) ui.pendientes + (incidencias?.count { i -> i.estado == com.juanreyna.registrotiempo.domain.model.EstadoIncidencia.POR_JUSTIFICAR } ?: 0) else 0 }
                     )
                 }
@@ -243,7 +255,11 @@ fun AdminScreen(
             val empresa = ui.empresa
             if (empresa == null) { Cargando(); return@MarcoPantalla }
             when (pestana) {
-                0 -> PestanaPanel(vm, ui)
+                0 -> PestanaPanel(vm, ui) {
+                    com.juanreyna.registrotiempo.ui.pagos.TarjetaPruebaPremium(empresa, pagosVm, { vm.contarRostros() }, alVerVip)
+                    Spacer(Modifier.height(12.dp))
+                    com.juanreyna.registrotiempo.ui.pagos.TarjetaPagosPanel(pagosVm, premium, alAbrir = { verPagos = true }, alVerPremium = alVerVip)
+                }
                 1 -> PestanaEquipo(vm, ui)
                 2 -> PestanaGeocerca(empresa.geocerca) { vm.guardarGeocerca(it) }
                 3 -> PestanaIncidencias(vm, ui)
@@ -268,7 +284,7 @@ fun AdminScreen(
 private fun CentroNotificaciones(notificaciones: List<Notificacion>, alDescartar: (Notificacion) -> Unit, alVerIncidencias: () -> Unit, alCerrar: () -> Unit) {
     AlertDialog(
         onDismissRequest = alCerrar,
-        title = { Text("Centro de Notificaciones", fontWeight = FontWeight.Bold, color = AzulMarino) },
+        title = { Text(tr("Centro de Notificaciones"), fontWeight = FontWeight.Bold, color = AzulMarino) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 notificaciones.forEach { n ->
@@ -284,23 +300,23 @@ private fun CentroNotificaciones(notificaciones: List<Notificacion>, alDescartar
                         alDescartar = { alDescartar(n) }
                     )
                 }
-                if (notificaciones.any { it.irAIncidencias }) TextButton(onClick = alVerIncidencias) { Text("Ver incidencias") }
-                if (notificaciones.isEmpty()) Text("Sin notificaciones nuevas.", color = TextoSecundario)
+                if (notificaciones.any { it.irAIncidencias }) TextButton(onClick = alVerIncidencias) { Text(tr("Ver incidencias")) }
+                if (notificaciones.isEmpty()) Text(tr("Sin notificaciones nuevas."), color = TextoSecundario)
             }
         },
-        confirmButton = { TextButton(onClick = alCerrar) { Text(if (notificaciones.isEmpty()) "Cerrar" else "Marcar como leídas") } }
+        confirmButton = { TextButton(onClick = alCerrar) { Text(if (notificaciones.isEmpty()) tr("Cerrar") else tr("Marcar como leídas")) } }
     )
 }
 
 @Composable
-private fun PestanaPanel(vm: AdminViewModel, ui: UiAdmin) {
+private fun PestanaPanel(vm: AdminViewModel, ui: UiAdmin, tarjetaPagos: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     var salidaDe by remember { mutableStateOf<FilaMonitoreo?>(null) }
     salidaDe?.let { f -> DialogoSalida(f, alCerrar = { salidaDe = null }) { h -> vm.marcarSalida(f, h); salidaDe = null } }
     val e = ui.empresa!!
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val mon = e.moneda.simbolo
-    val textoCompartir = "Únete a ${e.nombreComercial} en la app Marcaya con el Código de Administrador: ${e.codigoAdministrador}"
+    val textoCompartir = tr("Únete a {0} en la app Marcaya con el Código de Administrador: {1}", e.nombreComercial, e.codigoAdministrador)
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             // Tarjeta azul marino del código para colaboradores
@@ -309,7 +325,7 @@ private fun PestanaPanel(vm: AdminViewModel, ui: UiAdmin) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Código para Colaboradores:", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Código para Colaboradores:"), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
                     Text(e.codigoAdministrador, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 }
                 IconCuadrado(Icons.Default.ContentCopy) { clipboard.setText(AnnotatedString(e.codigoAdministrador)) }
@@ -320,21 +336,22 @@ private fun PestanaPanel(vm: AdminViewModel, ui: UiAdmin) {
                 Spacer(Modifier.width(8.dp))
                 IconCuadrado(Icons.Default.Email) {
                     val i = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
-                        putExtra(Intent.EXTRA_SUBJECT, "Código de vinculación — ${e.nombreComercial}")
+                        putExtra(Intent.EXTRA_SUBJECT, tr("Código de vinculación — {0}", e.nombreComercial))
                         putExtra(Intent.EXTRA_TEXT, textoCompartir)
                     }
                     runCatching { context.startActivity(i) }
                 }
             }
         }
+        item { Column { tarjetaPagos() } }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Contador("Activos", ui.filas.count { it.estado == EstadoColaborador.DENTRO_AREA || it.estado == EstadoColaborador.TARDANZA }, TealClaro, Teal, Modifier.weight(1f))
-                Contador("En descanso", ui.filas.count { it.estado == EstadoColaborador.EN_DESCANSO }, AmbarTinte, Ambar, Modifier.weight(1f))
-                Contador("Fuera de Rango", ui.filas.count { it.estado == EstadoColaborador.FUERA_RANGO }, RojoTinte, Rojo, Modifier.weight(1f))
+                Contador(tr("Activos"), ui.filas.count { it.estado == EstadoColaborador.DENTRO_AREA || it.estado == EstadoColaborador.TARDANZA }, TealClaro, Teal, Modifier.weight(1f))
+                Contador(tr("En descanso"), ui.filas.count { it.estado == EstadoColaborador.EN_DESCANSO }, AmbarTinte, Ambar, Modifier.weight(1f))
+                Contador(tr("Fuera de Rango"), ui.filas.count { it.estado == EstadoColaborador.FUERA_RANGO }, RojoTinte, Rojo, Modifier.weight(1f))
             }
         }
-        item { TituloSeccion("Actividad en Vivo") }
+        item { TituloSeccion(tr("Actividad en Vivo")) }
         items(ui.filas, key = { it.usuario.uid }) { f ->
             Seccion(fondo = tinteEstado(f.estado), borde = Borde) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -344,7 +361,7 @@ private fun PestanaPanel(vm: AdminViewModel, ui: UiAdmin) {
                         Text(f.usuario.nombre, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                         ChipEstado(f.estado, if (f.estado == EstadoColaborador.DENTRO_AREA) e.geocerca.nombre else null)
                     }
-                    if (f.ultimo?.validacionFacial == true) Icon(Icons.Default.Verified, "Validación facial", tint = VerdeEsmeralda)
+                    if (f.ultimo?.validacionFacial == true) Icon(Icons.Default.Verified, tr("Validación facial"), tint = VerdeEsmeralda)
                 }
                 f.ultimo?.let { m ->
                     val icono = when (m.tipo) {
@@ -355,26 +372,26 @@ private fun PestanaPanel(vm: AdminViewModel, ui: UiAdmin) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(icono, null, tint = TextoSecundario, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("${m.tipo.etiqueta}: ${Fechas.horaCorta(m.timestampMillis)} · ${m.distanciaMetros.toInt()} m del centro", style = MaterialTheme.typography.bodyMedium)
+                        Text(tr("{0}: {1} · {2} m del centro", m.tipo.etiqueta, Fechas.horaCorta(m.timestampMillis), m.distanciaMetros.toInt()), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                FilaDato("Horas hoy · costo", "%.2f h · %s".format(f.horasHoy, dinero(mon, f.costoHoy)))
+                FilaDato(tr("Horas hoy · costo"), tr("%.2f h · %s").format(f.horasHoy, dinero(mon, f.costoHoy)))
                 if (f.minutosSSHH > 0 || f.estado == EstadoColaborador.EN_SSHH)
-                    FilaDato("SS.HH. hoy (no pagado)", "${f.minutosSSHH} min")
+                    FilaDato(tr("SS.HH. hoy (no pagado)"), "${f.minutosSSHH} min")
                 if (f.ultimo?.registradoPorAdmin == true)
-                    Text("${f.ultimo.tipo.etiqueta} registrada por el empleador", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                    Text(tr("{0} registrada por el empleador", f.ultimo.tipo.etiqueta), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
                 if (f.estado == EstadoColaborador.EN_SSHH)
                     BotonPill(
-                        "Regresó de SS.HH. · ${((System.currentTimeMillis() - (f.inicioSSHHMillis ?: System.currentTimeMillis())) / 60_000).coerceAtLeast(0)} min",
+                        tr("Regresó de SS.HH. · {0} min", ((System.currentTimeMillis() - (f.inicioSSHHMillis ?: System.currentTimeMillis())) / 60_000).coerceAtLeast(0)),
                         { vm.alternarSSHH(f) }, color = MoradoSSHH, alto = 48.dp
                     )
                 else if (e.sshhHabilitado && f.estado != EstadoColaborador.SIN_MARCAR && f.estado != EstadoColaborador.JORNADA_CERRADA && f.estado != EstadoColaborador.EN_DESCANSO)
-                    BotonPillContorno("Enviar a SS.HH. (pausa)", { vm.alternarSSHH(f) }, Modifier.fillMaxWidth(), color = MoradoSSHH, icono = Icons.Default.Wc)
+                    BotonPillContorno(tr("Enviar a SS.HH. (pausa)"), { vm.alternarSSHH(f) }, Modifier.fillMaxWidth(), color = MoradoSSHH, icono = Icons.Default.Wc)
                 if (f.estado != EstadoColaborador.SIN_MARCAR && f.estado != EstadoColaborador.JORNADA_CERRADA)
-                    BotonPillContorno("Marcar hora de salida", { salidaDe = f }, Modifier.fillMaxWidth(), color = Rojo, icono = Icons.Default.Logout)
+                    BotonPillContorno(tr("Marcar hora de salida"), { salidaDe = f }, Modifier.fillMaxWidth(), color = Rojo, icono = Icons.Default.Logout)
             }
         }
-        if (ui.filas.isEmpty()) item { TextoCentrado("Aún no hay colaboradores vinculados. Comparte tu código para empezar.") }
+        if (ui.filas.isEmpty()) item { TextoCentrado(tr("Aún no hay colaboradores vinculados. Comparte tu código para empezar.")) }
         item { Spacer(Modifier.height(8.dp)) }
     }
 }
@@ -387,20 +404,20 @@ private fun DialogoSalida(f: FilaMonitoreo, alCerrar: () -> Unit, alConfirmar: (
     var hora by remember { mutableStateOf(if (Horario.minutos(programada) <= Horario.minutos(ahora)) programada else ahora) }
     AlertDialog(
         onDismissRequest = alCerrar,
-        title = { Text("Hora de salida") },
+        title = { Text(tr("Hora de salida")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("${f.usuario.nombre} · ingreso/último marcaje: ${Fechas.horaCorta(f.ultimo?.timestampMillis)}", style = MaterialTheme.typography.bodyMedium)
-                CampoHora("Salida", hora, Modifier.fillMaxWidth()) { hora = it }
+                Text(tr("{0} · ingreso/último marcaje: {1}", f.usuario.nombre, Fechas.horaCorta(f.ultimo?.timestampMillis)), style = MaterialTheme.typography.bodyMedium)
+                CampoHora(tr("Salida"), hora, Modifier.fillMaxWidth()) { hora = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotonPillContorno("Horario $programada", { hora = programada }, Modifier.weight(1f), color = Teal)
-                    BotonPillContorno("Ahora $ahora", { hora = ahora }, Modifier.weight(1f), color = Teal)
+                    BotonPillContorno(tr("Horario {0}", programada), { hora = programada }, Modifier.weight(1f), color = Teal)
+                    BotonPillContorno(tr("Ahora {0}", ahora), { hora = ahora }, Modifier.weight(1f), color = Teal)
                 }
-                Text("Se registrará como salida marcada por el empleador y cerrará la jornada de hoy.", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                Text(tr("Se registrará como salida marcada por el empleador y cerrará la jornada de hoy."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
             }
         },
-        confirmButton = { TextButton({ alConfirmar(hora) }) { Text("Registrar salida") } },
-        dismissButton = { TextButton(alCerrar) { Text("Cancelar") } }
+        confirmButton = { TextButton({ alConfirmar(hora) }) { Text(tr("Registrar salida")) } },
+        dismissButton = { TextButton(alCerrar) { Text(tr("Cancelar")) } }
     )
 }
 
@@ -418,7 +435,7 @@ internal fun Contador(titulo: String, valor: Int, fondo: Color, color: Color, mo
         modifier.clip(RoundedCornerShape(16.dp)).background(fondo).padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("$valor", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = color)
+        Text("${valor}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = color)
         Text(titulo, style = MaterialTheme.typography.labelMedium, color = color)
     }
 }
@@ -434,22 +451,22 @@ private fun PestanaEquipo(vm: AdminViewModel, ui: UiAdmin) {
     val filtrados = ui.colaboradores.filter { busqueda.isBlank() || it.nombre.contains(busqueda, true) || it.dni.contains(busqueda) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Seccion("Modo de Cálculo", Modifier.padding(top = 16.dp), borde = Borde) {
-                OpcionModo("Modo Simple", "Pago por hora directo (MYPE)", modoGlobal == ModoPago.SIMPLE) { modoGlobal = ModoPago.SIMPLE }
-                OpcionModo("Modo Avanzado", "Planilla y Leyes de Perú (REMYPE / Régimen General)", modoGlobal == ModoPago.AVANZADO) { modoGlobal = ModoPago.AVANZADO }
+            Seccion(tr("Modo de Cálculo"), Modifier.padding(top = 16.dp), borde = Borde) {
+                OpcionModo(tr("Modo Simple"), tr("Pago por hora directo (MYPE)"), modoGlobal == ModoPago.SIMPLE) { modoGlobal = ModoPago.SIMPLE }
+                OpcionModo(tr("Modo Avanzado"), tr("Planilla y Leyes de Perú (REMYPE / Régimen General)"), modoGlobal == ModoPago.AVANZADO) { modoGlobal = ModoPago.AVANZADO }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Moneda.entries.forEach { m -> ChipFiltro("${m.name} ${m.simbolo}", moneda == m) { moneda = m } }
                 }
-                BotonPill("Aplicar a todo el equipo", { vm.aplicarModoGlobal(modoGlobal, moneda.name) }, alto = 46.dp)
+                BotonPill(tr("Aplicar a todo el equipo"), { vm.aplicarModoGlobal(modoGlobal, moneda.name) }, alto = 46.dp)
             }
         }
         item {
-            Seccion("Permiso a SS.HH.", borde = Borde) {
+            Seccion(tr("Permiso a SS.HH."), borde = Borde) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (e.sshhHabilitado) "Activado" else "Desactivado", fontWeight = FontWeight.SemiBold, color = if (e.sshhHabilitado) MoradoSSHH else TextoSecundario)
+                        Text(if (e.sshhHabilitado) tr("Activado") else tr("Desactivado"), fontWeight = FontWeight.SemiBold, color = if (e.sshhHabilitado) MoradoSSHH else TextoSecundario)
                         Text(
-                            "Botón para marcar la ida y el regreso de los servicios higiénicos. Ese tiempo queda en pausa y no se paga.",
+                            tr("Botón para marcar la ida y el regreso de los servicios higiénicos. Ese tiempo queda en pausa y no se paga."),
                             style = MaterialTheme.typography.bodySmall, color = TextoSecundario
                         )
                     }
@@ -469,12 +486,12 @@ private fun PestanaEquipo(vm: AdminViewModel, ui: UiAdmin) {
         }
         item {
             OutlinedTextField(
-                busqueda, { busqueda = it }, placeholder = { Text("Buscar colaborador…") },
+                busqueda, { busqueda = it }, placeholder = { Text(tr("Buscar colaborador…")) },
                 trailingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true,
                 shape = FormaCampo, colors = coloresCampo(), modifier = Modifier.fillMaxWidth()
             )
         }
-        item { Text("Activos registrados: ${ui.colaboradores.count { it.activo }}", color = VerdeEsmeralda, fontWeight = FontWeight.SemiBold) }
+        item { Text(tr("Activos registrados: {0}", ui.colaboradores.count { it.activo }), color = VerdeEsmeralda, fontWeight = FontWeight.SemiBold) }
         items(filtrados, key = { it.uid }) { u ->
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
@@ -487,18 +504,18 @@ private fun PestanaEquipo(vm: AdminViewModel, ui: UiAdmin) {
                     Text(u.nombre, fontWeight = FontWeight.SemiBold)
                     val c = u.configPago
                     Text(
-                        if (c.modo == ModoPago.SIMPLE) "Modo Simple · ${dinero(e.moneda.simbolo, c.tarifaPorHora)}/h"
-                        else if (c.pagoPorHora) "Avanzado · ${dinero(e.moneda.simbolo, c.tarifaPorHora)}/h · ${c.regimen.etiqueta}"
-                        else "Avanzado · ${dinero(e.moneda.simbolo, c.sueldoBase)}/mes (${dinero(e.moneda.simbolo, c.valorHora)}/h) · ${c.regimen.etiqueta}",
+                        if (c.modo == ModoPago.SIMPLE) tr("Modo Simple · {0}/h", dinero(e.moneda.simbolo, c.tarifaPorHora))
+                        else if (c.pagoPorHora) tr("Avanzado · {0}/h · {1}", dinero(e.moneda.simbolo, c.tarifaPorHora), c.regimen.etiqueta)
+                        else tr("Avanzado · {0}/mes ({1}/h) · {2}", dinero(e.moneda.simbolo, c.sueldoBase), dinero(e.moneda.simbolo, c.valorHora), c.regimen.etiqueta),
                         style = MaterialTheme.typography.bodySmall, color = TextoSecundario
                     )
                 }
-                if (u.activo) Icon(Icons.Default.CheckCircle, "Activo", tint = VerdeEsmeralda) else ChipSimple("Inactivo", Rojo)
+                if (u.activo) Icon(Icons.Default.CheckCircle, tr("Activo"), tint = VerdeEsmeralda) else ChipSimple(tr("Inactivo"), Rojo)
                 Spacer(Modifier.width(4.dp))
-                Icon(Icons.Default.Edit, "Editar", tint = TextoSecundario)
+                Icon(Icons.Default.Edit, tr("Editar"), tint = TextoSecundario)
             }
         }
-        if (filtrados.isEmpty()) item { TextoCentrado("No hay colaboradores para mostrar.") }
+        if (filtrados.isEmpty()) item { TextoCentrado(tr("No hay colaboradores para mostrar.")) }
         item { Spacer(Modifier.height(8.dp)) }
     }
     var desvinculando by remember { mutableStateOf<Usuario?>(null) }
@@ -509,7 +526,10 @@ private fun PestanaEquipo(vm: AdminViewModel, ui: UiAdmin) {
     editando?.let { u ->
         DialogoColaborador(
             u, e.moneda.simbolo, alCerrar = { editando = null }, alDesvincular = { editando = null; desvinculando = u },
-            alEliminar = { editando = null; eliminando = u }
+            alEliminar = { editando = null; eliminando = u },
+            premium = e.esPremium(),
+            consultarRostro = { vm.tieneHuella(u.uid) },
+            alRestablecerRostro = { vm.restablecerHuella(u) }
         ) { cfg, horario, activo, tipoDoc, dni ->
             vm.guardarColaborador(u, cfg, horario, activo, tipoDoc, dni); editando = null
         }
@@ -517,15 +537,15 @@ private fun PestanaEquipo(vm: AdminViewModel, ui: UiAdmin) {
     desvinculando?.let { u ->
         AlertDialog(
             onDismissRequest = { desvinculando = null },
-            title = { Text("¿Desvincular a ${u.nombre}?", color = Rojo, fontWeight = FontWeight.Bold) },
+            title = { Text(tr("¿Desvincular a {0}?", u.nombre), color = Rojo, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "Saldrá de tu equipo y ya no podrá marcar asistencia en tu empresa. Su historial de marcajes se conserva en tus reportes. " +
-                        "Su cuenta sigue activa: podrá unirse a otra empresa o volver a la tuya con tu código."
+                    tr("Saldrá de tu equipo y ya no podrá marcar asistencia en tu empresa. Su historial de marcajes se conserva en tus reportes. ") +
+                        tr("Su cuenta sigue activa: podrá unirse a otra empresa o volver a la tuya con tu código.")
                 )
             },
-            confirmButton = { TextButton(onClick = { vm.desvincular(u); desvinculando = null }) { Text("Desvincular", color = Rojo) } },
-            dismissButton = { TextButton(onClick = { desvinculando = null }) { Text("Cancelar") } }
+            confirmButton = { TextButton(onClick = { vm.desvincular(u); desvinculando = null }) { Text(tr("Desvincular"), color = Rojo) } },
+            dismissButton = { TextButton(onClick = { desvinculando = null }) { Text(tr("Cancelar")) } }
         )
     }
 }
@@ -556,7 +576,9 @@ private fun ChipFiltro(texto: String, seleccionado: Boolean, onClick: () -> Unit
 }
 
 @Composable
-private fun DialogoColaborador(u: Usuario, mon: String, alCerrar: () -> Unit, alDesvincular: () -> Unit, alEliminar: () -> Unit, alGuardar: (ConfigPago, Horario, Boolean, TipoDocumento, String) -> Unit) {
+private fun DialogoColaborador(
+    u: Usuario, mon: String, alCerrar: () -> Unit, alDesvincular: () -> Unit, alEliminar: () -> Unit,
+    premium: Boolean, consultarRostro: suspend () -> Boolean?, alRestablecerRostro: () -> Unit, alGuardar: (ConfigPago, Horario, Boolean, TipoDocumento, String) -> Unit) {
     var cfg by remember { mutableStateOf(u.configPago) }
     var tipoDoc by remember { mutableStateOf(u.tipoDocumento) }
     var dni by remember { mutableStateOf(u.dni) }
@@ -576,64 +598,64 @@ private fun DialogoColaborador(u: Usuario, mon: String, alCerrar: () -> Unit, al
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SelectorDocumento(tipoDoc, { t -> tipoDoc = t; dni = t.limpiar(dni) })
-                CampoDigitos(dni, { dni = tipoDoc.limpiar(it) }, "Número de ${tipoDoc.etiqueta}", tipoDoc.digitos, error = !dniValido)
+                CampoDigitos(dni, { dni = tipoDoc.limpiar(it) }, tr("Número de {0}", tipoDoc.etiqueta), tipoDoc.digitos, error = !dniValido)
                 HorizontalDivider(color = Borde)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChipFiltro("Simple", cfg.modo == ModoPago.SIMPLE) { cfg = cfg.copy(modo = ModoPago.SIMPLE) }
-                    ChipFiltro("Avanzado Perú", cfg.modo == ModoPago.AVANZADO) { cfg = cfg.copy(modo = ModoPago.AVANZADO) }
+                    ChipFiltro(tr("Simple"), cfg.modo == ModoPago.SIMPLE) { cfg = cfg.copy(modo = ModoPago.SIMPLE) }
+                    ChipFiltro(tr("Avanzado Perú"), cfg.modo == ModoPago.AVANZADO) { cfg = cfg.copy(modo = ModoPago.AVANZADO) }
                 }
                 if (cfg.modo == ModoPago.SIMPLE) {
-                    OutlinedTextField(tarifa, { tarifa = it }, label = { Text("Pago por hora ($mon)") }, shape = FormaCampo,
+                    OutlinedTextField(tarifa, { tarifa = it }, label = { Text(tr("Pago por hora ({0})", mon)) }, shape = FormaCampo,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                    Text("Horas extras: se pagan a la misma tarifa por hora, sin recargo.", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                    Text(tr("Horas extras: se pagan a la misma tarifa por hora, sin recargo."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
                 } else {
-                    Text("Tipo de remuneración", fontWeight = FontWeight.SemiBold)
+                    Text(tr("Tipo de remuneración"), fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ChipFiltro("Sueldo mensual", !cfg.pagoPorHora) { cfg = cfg.copy(pagoPorHora = false) }
-                        ChipFiltro("Por hora", cfg.pagoPorHora) { cfg = cfg.copy(pagoPorHora = true) }
+                        ChipFiltro(tr("Sueldo mensual"), !cfg.pagoPorHora) { cfg = cfg.copy(pagoPorHora = false) }
+                        ChipFiltro(tr("Por hora"), cfg.pagoPorHora) { cfg = cfg.copy(pagoPorHora = true) }
                     }
                     if (cfg.pagoPorHora) {
                         val rmvHora = rmv / 240.0
                         val tarifaNum = tarifa.replace(',', '.').toDoubleOrNull() ?: 0.0
-                        OutlinedTextField(tarifa, { tarifa = it }, label = { Text("Remuneración por hora ($mon)") }, shape = FormaCampo,
+                        OutlinedTextField(tarifa, { tarifa = it }, label = { Text(tr("Remuneración por hora ({0})", mon)) }, shape = FormaCampo,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             isError = tarifaNum in 0.01..(rmvHora - 0.01),
                             supportingText = {
                                 Text(
-                                    if (tarifaNum in 0.01..(rmvHora - 0.01)) "Menor que la RMV por hora (S/ ${"%.2f".format(rmvHora)})"
-                                    else "Se paga cada hora trabajada. Mínimo: S/ ${"%.2f".format(rmvHora)} por hora (RMV ÷ 240)"
+                                    if (tarifaNum in 0.01..(rmvHora - 0.01)) tr("Menor que la RMV por hora (S/ {0})", "%.2f".format(rmvHora))
+                                    else tr("Se paga cada hora trabajada. Mínimo: S/ {0} por hora (RMV ÷ 240)", "%.2f".format(rmvHora))
                                 )
                             })
                     } else {
                         val sueldoNum = sueldo.replace(',', '.').toDoubleOrNull() ?: 0.0
-                        OutlinedTextField(sueldo, { sueldo = it }, label = { Text("Sueldo base mensual ($mon)") }, shape = FormaCampo,
+                        OutlinedTextField(sueldo, { sueldo = it }, label = { Text(tr("Sueldo base mensual ({0})", mon)) }, shape = FormaCampo,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             isError = sueldoNum in 0.01..(rmv - 0.01),
                             supportingText = {
                                 Text(
-                                    if (sueldoNum in 0.01..(rmv - 0.01)) "Menor que la RMV (S/ ${"%,.2f".format(rmv)}): solo válido con jornada menor a 4 h"
-                                    else "Valor hora: ${dinero(mon, sueldoNum / 240.0)} (sueldo ÷ 240 h) · RMV vigente: S/ ${"%,.2f".format(rmv)}"
+                                    if (sueldoNum in 0.01..(rmv - 0.01)) tr("Menor que la RMV (S/ {0}): solo válido con jornada menor a 4 h", "%,.2f".format(rmv))
+                                    else tr("Valor hora: {0} (sueldo ÷ 240 h) · RMV vigente: S/ {1}", dinero(mon, sueldoNum / 240.0), "%,.2f".format(rmv))
                                 )
                             })
-                        Text("El sueldo mensual se paga completo (30 días); solo se descuentan faltas y tardanzas no justificadas.",
+                        Text(tr("El sueldo mensual se paga completo (30 días); solo se descuentan faltas y tardanzas no justificadas."),
                             style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
                     }
-                    Text("Datos completos (planilla y boleta)", fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(cfg.apellidoPaterno, { cfg = cfg.copy(apellidoPaterno = it.take(40)) }, label = { Text("Apellido paterno") },
+                    Text(tr("Datos completos (planilla y boleta)"), fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(cfg.apellidoPaterno, { cfg = cfg.copy(apellidoPaterno = it.take(40)) }, label = { Text(tr("Apellido paterno")) },
                         shape = FormaCampo, singleLine = true)
-                    OutlinedTextField(cfg.apellidoMaterno, { cfg = cfg.copy(apellidoMaterno = it.take(40)) }, label = { Text("Apellido materno") },
+                    OutlinedTextField(cfg.apellidoMaterno, { cfg = cfg.copy(apellidoMaterno = it.take(40)) }, label = { Text(tr("Apellido materno")) },
                         shape = FormaCampo, singleLine = true)
-                    OutlinedTextField(cfg.nombres, { cfg = cfg.copy(nombres = it.take(60)) }, label = { Text("Nombres") },
+                    OutlinedTextField(cfg.nombres, { cfg = cfg.copy(nombres = it.take(60)) }, label = { Text(tr("Nombres")) },
                         shape = FormaCampo, singleLine = true,
-                        supportingText = { Text("Tal como figuran en el ${tipoDoc.etiqueta}") })
-                    OutlinedTextField(cfg.cargo, { cfg = cfg.copy(cargo = it.take(60)) }, label = { Text("Cargo o puesto") },
+                        supportingText = { Text(tr("Tal como figuran en el {0}", tipoDoc.etiqueta)) })
+                    OutlinedTextField(cfg.cargo, { cfg = cfg.copy(cargo = it.take(60)) }, label = { Text(tr("Cargo o puesto")) },
                         shape = FormaCampo, singleLine = true)
-                    OutlinedTextField(cfg.centroCosto, { cfg = cfg.copy(centroCosto = it.take(20)) }, label = { Text("Centro de costo (opcional)") },
+                    OutlinedTextField(cfg.centroCosto, { cfg = cfg.copy(centroCosto = it.take(20)) }, label = { Text(tr("Centro de costo (opcional)")) },
                         shape = FormaCampo, singleLine = true)
-                    CampoFecha("Fecha de ingreso", cfg.fechaIngreso.ifBlank { u.creadoMillis?.let { Fechas.fechaDe(it) } ?: Fechas.hoy() }) {
+                    CampoFecha(tr("Fecha de ingreso"), cfg.fechaIngreso.ifBlank { u.creadoMillis?.let { Fechas.fechaDe(it) } ?: Fechas.hoy() }) {
                         cfg = cfg.copy(fechaIngreso = it)
                     }
-                    Text("Régimen Laboral", fontWeight = FontWeight.SemiBold)
+                    Text(tr("Régimen Laboral"), fontWeight = FontWeight.SemiBold)
                     RegimenLaboral.entries.forEach { r ->
                         Row(Modifier.fillMaxWidth().clickable { cfg = cfg.copy(regimen = r) }, verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(cfg.regimen == r, { cfg = cfg.copy(regimen = r) }, colors = RadioButtonDefaults.colors(selectedColor = Teal))
@@ -641,10 +663,10 @@ private fun DialogoColaborador(u: Usuario, mon: String, alCerrar: () -> Unit, al
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Asignación familiar (10 % RMV)", Modifier.weight(1f))
+                        Text(tr("Asignación familiar (10 % RMV)"), Modifier.weight(1f))
                         Switch(cfg.asignacionFamiliar, { cfg = cfg.copy(asignacionFamiliar = it) }, colors = SwitchDefaults.colors(checkedTrackColor = Teal))
                     }
-                    Text("Sistema de Pensiones", fontWeight = FontWeight.SemiBold)
+                    Text(tr("Sistema de Pensiones"), fontWeight = FontWeight.SemiBold)
                     SistemaPension.entries.chunked(3).forEach { fila ->
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             fila.forEach { s -> ChipFiltro(s.etiqueta.removePrefix("AFP "), cfg.sistemaPension == s) { cfg = cfg.copy(sistemaPension = s) } }
@@ -652,62 +674,73 @@ private fun DialogoColaborador(u: Usuario, mon: String, alCerrar: () -> Unit, al
                     }
                     if (cfg.sistemaPension != SistemaPension.ONP) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Comisión mixta (sin comisión flujo)", Modifier.weight(1f))
+                            Text(tr("Comisión mixta (sin comisión flujo)"), Modifier.weight(1f))
                             Switch(cfg.comisionMixta, { cfg = cfg.copy(comisionMixta = it) }, colors = SwitchDefaults.colors(checkedTrackColor = Teal))
                         }
                         OutlinedTextField(cfg.cuspp, { cfg = cfg.copy(cuspp = it.uppercase().filter(Char::isLetterOrDigit).take(12)) },
-                            label = { Text("CUSPP (código de afiliado AFP)") }, shape = FormaCampo, singleLine = true)
+                            label = { Text(tr("CUSPP (código de afiliado AFP)")) }, shape = FormaCampo, singleLine = true)
                     }
                     if (cfg.asignacionFamiliar && cfg.regimen != RegimenLaboral.GENERAL)
-                        Text("En el REMYPE la asignación familiar no es obligatoria.", style = MaterialTheme.typography.bodySmall, color = Ambar)
-                    Text("Horas extras con recargo de ley: +25 % las 2 primeras horas del día y +35 % desde la tercera.",
+                        Text(tr("En el REMYPE la asignación familiar no es obligatoria."), style = MaterialTheme.typography.bodySmall, color = Ambar)
+                    Text(tr("Horas extras con recargo de ley: +25 % las 2 primeras horas del día y +35 % desde la tercera."),
                         style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
                 }
-                Text("Horario de trabajo", fontWeight = FontWeight.SemiBold)
+                Text(tr("Horario de trabajo"), fontWeight = FontWeight.SemiBold)
                 SelectorDias(horario.diasLaborables) { horario = horario.copy(diasLaborables = it) }
                 EditorTurnos(horario) { horario = it }
                 if (!horario.porDia) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CampoHora("Entrada", horario.entrada, Modifier.weight(1f)) { horario = horario.copy(entrada = it) }
-                        CampoHora("Salida", horario.salida, Modifier.weight(1f)) { horario = horario.copy(salida = it) }
+                        CampoHora(tr("Entrada"), horario.entrada, Modifier.weight(1f)) { horario = horario.copy(entrada = it) }
+                        CampoHora(tr("Salida"), horario.salida, Modifier.weight(1f)) { horario = horario.copy(salida = it) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CampoHora("Inicio descanso", horario.inicioDescanso, Modifier.weight(1f)) { horario = horario.copy(inicioDescanso = it) }
-                        CampoHora("Fin descanso", horario.finDescanso, Modifier.weight(1f)) { horario = horario.copy(finDescanso = it) }
+                        CampoHora(tr("Inicio descanso"), horario.inicioDescanso, Modifier.weight(1f)) { horario = horario.copy(inicioDescanso = it) }
+                        CampoHora(tr("Fin descanso"), horario.finDescanso, Modifier.weight(1f)) { horario = horario.copy(finDescanso = it) }
                     }
                 }
                 OutlinedTextField(
-                    tolerancia, { tolerancia = it.filter(Char::isDigit).take(2) }, label = { Text("Tolerancia (minutos)") },
+                    tolerancia, { tolerancia = it.filter(Char::isDigit).take(2) }, label = { Text(tr("Tolerancia (minutos)")) },
                     shape = FormaCampo, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = toleranciaMin == null || toleranciaMin > 60
                 )
                 Text(
                     if (horario.jornadasValidas())
-                        (if (horario.porDia) "Total semanal: ${Fechas.duracion(horario.minutosSemana())}\n"
-                        else "Jornada: ${Fechas.duracion(horario.minutosJornadaProgramada.toLong())} · Descanso: ${Fechas.duracion(horario.minutosDescansoProgramado.toLong())}\n") +
-                            "Tardanza: ingreso después de la entrada + tolerancia. Horas extras: salida después de la hora de salida. " +
-                            "El exceso de descanso no se paga."
-                    else "Revisa el horario: la jornada no puede quedar en cero.",
+                        (if (horario.porDia) tr("Total semanal: {0}\n", Fechas.duracion(horario.minutosSemana()))
+                        else tr("Jornada: {0} · Descanso: {1}\n", Fechas.duracion(horario.minutosJornadaProgramada.toLong()), Fechas.duracion(horario.minutosDescansoProgramado.toLong()))) +
+                            tr("Tardanza: ingreso después de la entrada + tolerancia. Horas extras: salida después de la hora de salida. ") +
+                            tr("El exceso de descanso no se paga.")
+                    else tr("Revisa el horario: la jornada no puede quedar en cero."),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (horario.jornadasValidas()) TextoSecundario else Rojo
                 )
-                Text("Para cambiar el horario de varios colaboradores a la vez usa la pestaña Horarios.",
+                Text(tr("Para cambiar el horario de varios colaboradores a la vez usa la pestaña Horarios."),
                     style = MaterialTheme.typography.bodySmall, color = Teal)
                 HorizontalDivider(color = Borde)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        ChipSimple(if (activo) "Activo" else "Dado de baja", if (activo) VerdeEsmeralda else Rojo)
+                        ChipSimple(if (activo) tr("Activo") else tr("Dado de baja"), if (activo) VerdeEsmeralda else Rojo)
                         Text(
-                            if (activo) "Apágalo para dar de baja: no podrá marcar, pero conserva su historial y puedes reactivarlo."
-                            else "No puede marcar asistencia. Enciéndelo para reactivarlo.",
+                            if (activo) tr("Apágalo para dar de baja: no podrá marcar, pero conserva su historial y puedes reactivarlo.")
+                            else tr("No puede marcar asistencia. Enciéndelo para reactivarlo."),
                             style = MaterialTheme.typography.bodySmall, color = TextoSecundario
                         )
                     }
                     Spacer(Modifier.width(8.dp))
                     Switch(activo, { activo = it }, colors = SwitchDefaults.colors(checkedTrackColor = Teal))
                 }
-                TextButton(onClick = alDesvincular) { Text("Desvincular del equipo", color = Rojo) }
-                TextButton(onClick = alEliminar) { Text("Eliminar cuenta del colaborador", color = Rojo, fontWeight = FontWeight.SemiBold) }
+                HorizontalDivider(color = Borde)
+                if (premium) SeccionRostro(consultarRostro, alRestablecerRostro)
+                else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(tr("Reconocimiento facial · Premium"), fontWeight = FontWeight.SemiBold)
+                    Text(
+                        tr("Con Premium, cada marcaje compara el rostro con el del colaborador registrado y rechaza a otra persona. ") +
+                            tr("Actívalo en Ajustes → Plan Premium."),
+                        style = MaterialTheme.typography.bodySmall, color = TextoSecundario
+                    )
+                }
+                HorizontalDivider(color = Borde)
+                TextButton(onClick = alDesvincular) { Text(tr("Desvincular del equipo"), color = Rojo) }
+                TextButton(onClick = alEliminar) { Text(tr("Eliminar cuenta del colaborador"), color = Rojo, fontWeight = FontWeight.SemiBold) }
             }
         },
         confirmButton = {
@@ -718,9 +751,9 @@ private fun DialogoColaborador(u: Usuario, mon: String, alCerrar: () -> Unit, al
                         sueldoBase = sueldo.replace(',', '.').toDoubleOrNull() ?: 0.0
                     ), horario.copy(toleranciaMin = toleranciaMin ?: 5), activo, tipoDoc, dni
                 )
-            }, enabled = horarioValido && dniValido) { Text("Guardar", color = Teal, fontWeight = FontWeight.Bold) }
+            }, enabled = horarioValido && dniValido) { Text(tr("Guardar"), color = Teal, fontWeight = FontWeight.Bold) }
         },
-        dismissButton = { TextButton(onClick = alCerrar) { Text("Cancelar") } }
+        dismissButton = { TextButton(onClick = alCerrar) { Text(tr("Cancelar")) } }
     )
 }
 
@@ -808,7 +841,7 @@ private fun PestanaGeocerca(actual: Geocerca, alGuardar: (Geocerca) -> Unit) {
             val aqui = ubicacionActual(context)
             buscando = false
             if (aqui == null) {
-                Toast.makeText(context, "No se pudo obtener tu ubicación. Activa el GPS e inténtalo de nuevo.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, tr("No se pudo obtener tu ubicación. Activa el GPS e inténtalo de nuevo."), Toast.LENGTH_LONG).show()
                 return@launch
             }
             if (fijarCentro) centro = aqui
@@ -858,7 +891,7 @@ private fun PestanaGeocerca(actual: Geocerca, alGuardar: (Geocerca) -> Unit) {
             uiSettings = MapUiSettings(myLocationButtonEnabled = permiso, zoomControlsEnabled = false),
             onMapClick = { centro = it }
         ) {
-            Marker(state = marcador, title = nombre, snippet = "Mantén presionado y arrastra para moverlo", draggable = true)
+            Marker(state = marcador, title = nombre, snippet = tr("Mantén presionado y arrastra para moverlo"), draggable = true)
             Circle(center = centro, radius = radio.toDouble(), strokeColor = VerdeEsmeralda, fillColor = VerdeEsmeralda.copy(alpha = 0.25f), strokeWidth = 4f)
         }
         // Botón para ampliar / restaurar el mapa (esquina superior izquierda; la derecha es de "Mi ubicación")
@@ -871,7 +904,7 @@ private fun PestanaGeocerca(actual: Geocerca, alGuardar: (Geocerca) -> Unit) {
         ) {
             Icon(if (ampliado) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, null, tint = Teal)
             Spacer(Modifier.width(6.dp))
-            Text(if (ampliado) "Reducir mapa" else "Ampliar mapa", color = Teal, fontWeight = FontWeight.SemiBold)
+            Text(if (ampliado) tr("Reducir mapa") else tr("Ampliar mapa"), color = Teal, fontWeight = FontWeight.SemiBold)
         }
         // Hoja inferior de configuración (compacta cuando el mapa está ampliado)
         Column(
@@ -907,28 +940,28 @@ private fun PestanaGeocerca(actual: Geocerca, alGuardar: (Geocerca) -> Unit) {
             if (ampliado) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Radio: ${radio.toInt()} m", fontWeight = FontWeight.SemiBold)
+                        Text(tr("Radio: {0} m", radio.toInt()), fontWeight = FontWeight.SemiBold)
                         Text(nombre, style = MaterialTheme.typography.bodySmall, color = TextoSecundario, maxLines = 1)
                     }
                     TextButton(onClick = { alternarAmpliado() }) {
-                        Text("Ajustes", color = Teal, fontWeight = FontWeight.SemiBold)
+                        Text(tr("Ajustes"), color = Teal, fontWeight = FontWeight.SemiBold)
                         Icon(Icons.Default.ExpandLess, null, tint = Teal)
                     }
                 }
-                BotonPill("Guardar Zona", { alGuardar(Geocerca(nombre.trim(), centro.latitude, centro.longitude, radio.toDouble())) }, alto = 48.dp)
+                BotonPill(tr("Guardar Zona"), { alGuardar(Geocerca(nombre.trim(), centro.latitude, centro.longitude, radio.toDouble())) }, alto = 48.dp)
             } else {
-            Text("Radio de Cobertura: ${radio.toInt()} metros", fontWeight = FontWeight.SemiBold)
+            Text(tr("Radio de Cobertura: {0} metros", radio.toInt()), fontWeight = FontWeight.SemiBold)
             Slider(radio, { radio = it }, valueRange = RADIO_MINIMO..500f, colors = SliderDefaults.colors(thumbColor = Teal, activeTrackColor = Teal))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(20f, 50f, 100f, 150f).forEach { r -> ChipFiltro("${r.toInt()} m", radio.toInt() == r.toInt()) { radio = r } }
             }
-            OutlinedTextField(nombre, { nombre = it }, label = { Text("Nombre de la sede u obra") }, singleLine = true, shape = FormaCampo, colors = coloresCampo(), modifier = Modifier.fillMaxWidth())
-            Text("Mantén presionado el pin rojo y arrástralo, o toca el mapa, para fijar el centro · %.6f, %.6f".format(centro.latitude, centro.longitude), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
-            BotonPillContorno(if (buscando) "Buscando ubicación…" else "Usar mi ubicación actual", {
+            OutlinedTextField(nombre, { nombre = it }, label = { Text(tr("Nombre de la sede u obra")) }, singleLine = true, shape = FormaCampo, colors = coloresCampo(), modifier = Modifier.fillMaxWidth())
+            Text(tr("Mantén presionado el pin rojo y arrástralo, o toca el mapa, para fijar el centro · %.6f, %.6f").format(centro.latitude, centro.longitude), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+            BotonPillContorno(if (buscando) tr("Buscando ubicación…") else tr("Usar mi ubicación actual"), {
                 if (permiso) irAMiUbicacion(fijarCentro = true)
                 else pedirPermiso.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             }, Modifier.fillMaxWidth(), color = Teal)
-            BotonPill("Guardar Zona", { alGuardar(Geocerca(nombre.trim(), centro.latitude, centro.longitude, radio.toDouble())) }, alto = 48.dp)
+            BotonPill(tr("Guardar Zona"), { alGuardar(Geocerca(nombre.trim(), centro.latitude, centro.longitude, radio.toDouble())) }, alto = 48.dp)
             }
         }
     }
@@ -952,17 +985,17 @@ private fun PestanaReportes(vm: AdminViewModel, ui: UiAdmin, infoVip: InfoVip) {
         item { DatosEmpleador(ui.empresa!!) { ruc, razon -> vm.guardarDatosEmpleador(ruc, razon) } }
         item {
             Seccion(borde = Borde) {
-                Text("SUNAFIL · PLAME", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = AzulMarino)
-                BotonPill("Generar Reporte de Asistencia (DS 004-2006-TR)", { vm.exportar(context, "PDF") }, enabled = resumen != null, icono = Icons.Default.PictureAsPdf, alto = 56.dp)
-                BotonPill("Exportar PLAME / T-Registro (.TXT)", { vm.exportar(context, "JOR") }, enabled = resumen != null, icono = Icons.Default.TextSnippet, alto = 52.dp)
-                BotonPill("Exportar Reporte Excel (CSV)", { vm.exportar(context, "CSV") }, enabled = resumen != null, icono = Icons.Default.TableChart, alto = 52.dp)
-                if (infoVip.bloqueado) Text("Plan VIP requerido para nuevos marcajes; los reportes del historial siguen disponibles.", style = MaterialTheme.typography.bodySmall)
+                Text(tr("SUNAFIL · PLAME"), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = AzulMarino)
+                BotonPill(tr("Generar Reporte de Asistencia (DS 004-2006-TR)"), { vm.exportar(context, "PDF") }, enabled = resumen != null, icono = Icons.Default.PictureAsPdf, alto = 56.dp)
+                BotonPill(tr("Exportar PLAME / T-Registro (.TXT)"), { vm.exportar(context, "JOR") }, enabled = resumen != null, icono = Icons.Default.TextSnippet, alto = 52.dp)
+                BotonPill(tr("Exportar Reporte Excel (CSV)"), { vm.exportar(context, "CSV") }, enabled = resumen != null, icono = Icons.Default.TableChart, alto = 52.dp)
+                if (infoVip.bloqueado) Text(tr("Plan Premium requerido para nuevos marcajes; los reportes del historial siguen disponibles."), style = MaterialTheme.typography.bodySmall)
             }
         }
         val r = resumen
         if (r == null) item { Cargando() }
         else {
-            item { TituloSeccion("Reporte de Planilla — ${Fechas.etiquetaMes(mes)}") }
+            item { TituloSeccion(tr("Reporte de Planilla — {0}", Fechas.etiquetaMes(mes))) }
             item {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).border(1.dp, Borde, RoundedCornerShape(16.dp))) {
                     r.forEachIndexed { i, c ->
@@ -971,12 +1004,12 @@ private fun PestanaReportes(vm: AdminViewModel, ui: UiAdmin, infoVip: InfoVip) {
                     }
                     HorizontalDivider(color = Borde)
                     Column(Modifier.background(TealClaro).padding(12.dp)) {
-                        FilaDato("Neto total a pagar", dinero(mon, r.sumOf { it.boleta.netoAPagar }), destacado = true)
-                        FilaDato("Costo laboral total", dinero(mon, r.sumOf { it.boleta.costoEmpleador }), destacado = true, colorValor = Teal)
+                        FilaDato(tr("Neto total a pagar"), dinero(mon, r.sumOf { it.boleta.netoAPagar }), destacado = true)
+                        FilaDato(tr("Costo laboral total"), dinero(mon, r.sumOf { it.boleta.costoEmpleador }), destacado = true, colorValor = Teal)
                     }
                 }
             }
-            if (r.isEmpty()) item { TextoCentrado("Sin colaboradores en el periodo.") }
+            if (r.isEmpty()) item { TextoCentrado(tr("Sin colaboradores en el periodo.")) }
             val avanzados = r.filter { it.usuario.configPago.modo == ModoPago.AVANZADO }
             if (avanzados.isNotEmpty() || ui.empresa!!.modoPagoGlobal == ModoPago.AVANZADO) item {
                 PlanillaAvanzadaSeccion(avanzados, Fechas.etiquetaMes(mes)) { vm.exportar(context, it) }
@@ -992,35 +1025,35 @@ private fun PestanaReportes(vm: AdminViewModel, ui: UiAdmin, infoVip: InfoVip) {
 private fun PlanillaAvanzadaSeccion(avanzados: List<ResumenColaborador>, mesEtiqueta: String, alExportar: (String) -> Unit) {
     var elegir by remember { mutableStateOf(false) }
     Seccion(borde = Borde) {
-        Text("Planilla Modo Avanzado Perú (PDF)", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+        Text(tr("Planilla Modo Avanzado Perú (PDF)"), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = AzulMarino)
         Text(
-            "$mesEtiqueta · ${avanzados.size} ${if (avanzados.size == 1) "colaborador" else "colaboradores"} en Modo Avanzado. " +
-                "La planilla completa reúne la planilla mensual, los parámetros legales y una boleta por colaborador.",
+            tr("{0} · {1} {2} en Modo Avanzado. ", mesEtiqueta, avanzados.size, if (avanzados.size == 1) "colaborador" else "colaboradores") +
+                tr("La planilla completa reúne la planilla mensual, los parámetros legales y una boleta por colaborador."),
             style = MaterialTheme.typography.bodySmall, color = TextoSecundario
         )
-        BotonPill("Planilla completa (PDF)", { alExportar("AVZ_COMPLETA") }, enabled = avanzados.isNotEmpty(), icono = Icons.Default.PictureAsPdf, alto = 52.dp)
+        BotonPill(tr("Planilla completa (PDF)"), { alExportar("AVZ_COMPLETA") }, enabled = avanzados.isNotEmpty(), icono = Icons.Default.PictureAsPdf, alto = 52.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BotonPillContorno("Planilla mensual", { alExportar("AVZ_PLANILLA") }, Modifier.weight(1f), color = Teal, enabled = avanzados.isNotEmpty())
-            BotonPillContorno("Parámetros legales", { alExportar("AVZ_PARAMETROS") }, Modifier.weight(1f), color = Teal)
+            BotonPillContorno(tr("Planilla mensual"), { alExportar("AVZ_PLANILLA") }, Modifier.weight(1f), color = Teal, enabled = avanzados.isNotEmpty())
+            BotonPillContorno(tr("Parámetros legales"), { alExportar("AVZ_PARAMETROS") }, Modifier.weight(1f), color = Teal)
         }
         Row {
             Box(Modifier.fillMaxWidth()) {
-                BotonPillContorno("Boleta individual", { elegir = true }, Modifier.fillMaxWidth(), color = Teal, enabled = avanzados.isNotEmpty())
+                BotonPillContorno(tr("Boleta individual"), { elegir = true }, Modifier.fillMaxWidth(), color = Teal, enabled = avanzados.isNotEmpty())
                 DropdownMenu(expanded = elegir, onDismissRequest = { elegir = false }) {
                     avanzados.forEach { c ->
                         DropdownMenuItem(
-                            text = { Text("${PlanillaAvanzada.nombreLegal(c.usuario)} · ${c.usuario.dni.ifBlank { "sin documento" }}") },
+                            text = { Text("${PlanillaAvanzada.nombreLegal(c.usuario)} · ${c.usuario.dni.ifBlank { tr("sin documento") }}") },
                             onClick = { elegir = false; alExportar("AVZ_BOLETA:${c.usuario.uid}") }
                         )
                     }
                 }
             }
         }
-        if (avanzados.isEmpty()) Text("Pasa al menos un colaborador a Modo Avanzado (Equipo → editar) para generar la planilla.",
+        if (avanzados.isEmpty()) Text(tr("Pasa al menos un colaborador a Modo Avanzado (Equipo → editar) para generar la planilla."),
             style = MaterialTheme.typography.bodySmall, color = Ambar)
         if (avanzados.any { it.usuario.configPago.apellidoPaterno.isBlank() || it.usuario.dni.isBlank() }) Text(
-            "Completa apellidos, nombres y documento de cada colaborador (Equipo → editar → Modo Avanzado) para que la planilla y la boleta salgan con sus datos completos.",
+            tr("Completa apellidos, nombres y documento de cada colaborador (Equipo → editar → Modo Avanzado) para que la planilla y la boleta salgan con sus datos completos."),
             style = MaterialTheme.typography.bodySmall, color = Ambar
         )
     }
@@ -1033,23 +1066,23 @@ private fun DatosEmpleador(e: com.juanreyna.registrotiempo.domain.model.Empresa,
     var ruc by remember(e.ruc) { mutableStateOf(e.ruc) }
     var razon by remember(e.razonSocial) { mutableStateOf(e.razonSocial.ifBlank { e.nombreComercial }) }
     val rucValido = ruc.matches(Regex("(10|15|16|17|20)[0-9]{9}"))
-    Seccion("Datos del empleador", borde = if (e.ruc.isBlank()) Ambar else Borde) {
+    Seccion(tr("Datos del empleador"), borde = if (e.ruc.isBlank()) Ambar else Borde) {
         if (!editando && e.ruc.isNotBlank()) {
-            FilaDato("Razón social", e.razonSocial.ifBlank { e.nombreComercial })
+            FilaDato(tr("Razón social"), e.razonSocial.ifBlank { e.nombreComercial })
             FilaDato("RUC", e.ruc)
-            TextButton({ editando = true }) { Text("Editar", color = Teal) }
+            TextButton({ editando = true }) { Text(tr("Editar"), color = Teal) }
         } else {
             if (e.ruc.isBlank()) Text(
-                "Registra el RUC y la razón social: aparecen en la boleta, el registro de asistencia y el archivo PLAME.",
+                tr("Registra el RUC y la razón social: aparecen en la boleta, el registro de asistencia y el archivo PLAME."),
                 style = MaterialTheme.typography.bodySmall, color = TextoSecundario
             )
-            OutlinedTextField(razon, { razon = it.take(100) }, Modifier.fillMaxWidth(), label = { Text("Razón social") }, shape = FormaCampo, singleLine = true)
+            OutlinedTextField(razon, { razon = it.take(100) }, Modifier.fillMaxWidth(), label = { Text(tr("Razón social")) }, shape = FormaCampo, singleLine = true)
             OutlinedTextField(
-                ruc, { ruc = it.filter(Char::isDigit).take(11) }, Modifier.fillMaxWidth(), label = { Text("RUC (11 dígitos)") },
+                ruc, { ruc = it.filter(Char::isDigit).take(11) }, Modifier.fillMaxWidth(), label = { Text(tr("RUC (11 dígitos)")) },
                 shape = FormaCampo, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 isError = ruc.isNotEmpty() && !rucValido, supportingText = { Text("${ruc.length}/11") }
             )
-            BotonPill("Guardar datos del empleador", { alGuardar(ruc, razon); editando = false }, enabled = rucValido && razon.isNotBlank())
+            BotonPill(tr("Guardar datos del empleador"), { alGuardar(ruc, razon); editando = false }, enabled = rucValido && razon.isNotBlank())
         }
     }
 }
@@ -1065,9 +1098,9 @@ private fun FilaPlanilla(c: ResumenColaborador, mon: String) {
             Text(Fechas.duracion((c.horasTotales * 60).roundToLong()), style = MaterialTheme.typography.bodyMedium, color = TextoSecundario)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CeldaMonto("Bruto", dinero(mon, c.boleta.totalIngresos), Modifier.weight(1f))
-            CeldaMonto("Retenciones", "-" + dinero(mon, c.boleta.totalDescuentos), Modifier.weight(1f), Rojo)
-            CeldaMonto("Neto", dinero(mon, c.boleta.netoAPagar), Modifier.weight(1f), AzulMarino, negrita = true)
+            CeldaMonto(tr("Bruto"), dinero(mon, c.boleta.totalIngresos), Modifier.weight(1f))
+            CeldaMonto(tr("Retenciones"), "-" + dinero(mon, c.boleta.totalDescuentos), Modifier.weight(1f), Rojo)
+            CeldaMonto(tr("Neto"), dinero(mon, c.boleta.netoAPagar), Modifier.weight(1f), AzulMarino, negrita = true)
         }
     }
 }
@@ -1080,3 +1113,43 @@ internal fun CeldaMonto(etiqueta: String, valor: String, modifier: Modifier, col
     }
 }
 
+
+/** Estado de la huella facial del colaborador y opción para restablecerla (se vuelve a registrar en su próximo marcaje). */
+@Composable
+private fun SeccionRostro(consultar: suspend () -> Boolean?, alRestablecer: () -> Unit) {
+    var registrado by remember { mutableStateOf<Boolean?>(null) }
+    var cargando by remember { mutableStateOf(true) }
+    var confirmar by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { registrado = consultar(); cargando = false }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(tr("Reconocimiento facial"), fontWeight = FontWeight.SemiBold)
+        when {
+            cargando -> Text(tr("Consultando…"), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+            registrado == true -> {
+                ChipSimple(tr("Rostro registrado"), VerdeEsmeralda)
+                Text(
+                    tr("Cada marcaje compara su rostro con este registro antes de la prueba de vida. ") +
+                        tr("Restablécelo si cambió su apariencia o si sospechas que lo registró otra persona."),
+                    style = MaterialTheme.typography.bodySmall, color = TextoSecundario
+                )
+                OutlinedButton(onClick = { confirmar = true }) { Text(tr("Restablecer rostro")) }
+            }
+            registrado == false -> Text(
+                tr("Aún no registra su rostro: lo hará con su consentimiento en su próximo marcaje."),
+                style = MaterialTheme.typography.bodySmall, color = TextoSecundario
+            )
+            else -> Text(tr("No se pudo consultar. Revisa tu conexión."), style = MaterialTheme.typography.bodySmall, color = Rojo)
+        }
+    }
+    if (confirmar) {
+        AlertDialog(
+            onDismissRequest = { confirmar = false },
+            title = { Text(tr("¿Restablecer rostro?")) },
+            text = { Text(tr("Se borra su huella facial. En su próximo marcaje deberá registrar su rostro nuevamente, frente a ti si lo prefieres.")) },
+            confirmButton = {
+                TextButton(onClick = { confirmar = false; registrado = false; alRestablecer() }) { Text(tr("Restablecer"), color = Rojo) }
+            },
+            dismissButton = { TextButton(onClick = { confirmar = false }) { Text(tr("Cancelar")) } }
+        )
+    }
+}

@@ -13,6 +13,7 @@ import dagger.hilt.android.HiltAndroidApp
 class RegistroTiempoApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        com.juanreyna.registrotiempo.util.I18n.iniciar(this)
         AsistenciaMessagingService.crearCanal(this)
         if (FirebaseState.estaConfigurado(this)) {
             // Play Integrity en release; proveedor de depuración en debug (ver src/debug y src/release)

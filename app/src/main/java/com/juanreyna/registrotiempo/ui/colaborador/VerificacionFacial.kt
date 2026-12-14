@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.colaborador
 
+import com.juanreyna.registrotiempo.util.tr
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,6 +50,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.RemoveRedEye
@@ -58,6 +61,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -104,21 +108,33 @@ private val Esmeralda = Color(0xFF0F8B6D)
 private val Velo = Color(0xFF0A1C38)
 private val AmbarAviso = Color(0xFFFFC145)
 
-/** Índice de avance de la prueba de vida: 0 rostro, 1 parpadeo, 2 giro, 3 verificado. */
+/** Índice de avance: 0 identidad, 1 parpadeo, 2 giro, 3 verificado. */
 private val PasoVida.indice
     get() = when (this) {
-        PasoVida.BUSCANDO_ROSTRO, PasoVida.VARIOS_ROSTROS -> 0
+        PasoVida.BUSCANDO_ROSTRO, PasoVida.VARIOS_ROSTROS, PasoVida.IDENTIDAD, PasoVida.NO_COINCIDE -> 0
         PasoVida.PARPADEA -> 1
-        PasoVida.GIRA_CABEZA -> 2
+        PasoVida.GIRA_CABEZA, PasoVida.MIRA_FRENTE -> 2
         PasoVida.VERIFICADO -> 3
     }
 
+private val PasoVida.esAviso get() = this == PasoVida.VARIOS_ROSTROS || this == PasoVida.NO_COINCIDE
+
 /**
- * Verificación facial efímera: la cámara frontal alimenta a ML Kit en memoria;
- * ningún fotograma se guarda en el dispositivo ni se sube a servidores.
+ * Verificación facial efímera: primero confirma que es el colaborador (comparando con su huella facial)
+ * y luego la prueba de vida (parpadeo y giro). Ningún fotograma se guarda ni se sube.
+ * Si aún no tiene huella ([plantilla] = null), pide su consentimiento y la registra; [alVerificar] la entrega.
  */
 @Composable
-fun VerificacionFacial(tipo: TipoMarcaje, alVerificar: () -> Unit, alCancelar: () -> Unit) {
+fun VerificacionFacial(
+    tipo: TipoMarcaje, plantilla: FloatArray?, alVerificar: (huellaNueva: FloatArray?) -> Unit, alCancelar: () -> Unit,
+    conIdentidad: Boolean = true
+) {
+    val registro = conIdentidad && plantilla == null
+    var consentido by remember { mutableStateOf(!registro) }
+    if (!consentido) {
+        ConsentimientoRostro(alAceptar = { consentido = true }, alCancelar = alCancelar)
+        return
+    }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var permiso by remember {
@@ -128,10 +144,17 @@ fun VerificacionFacial(tipo: TipoMarcaje, alVerificar: () -> Unit, alCancelar: (
     LaunchedEffect(Unit) { if (!permiso) solicitar.launch(Manifest.permission.CAMERA) }
 
     var paso by remember { mutableStateOf(PasoVida.BUSCANDO_ROSTRO) }
+    // Poca luz: aviso mientras dure; la pantalla-linterna (velo blanco) queda encendida desde la primera vez
+    var pocaLuz by remember { mutableStateOf(false) }
+    var linterna by remember { mutableStateOf(false) }
+    val analizador = remember {
+        LivenessAnalyzer(context.applicationContext, plantilla, conIdentidad, alCambiarLuz = { oscuro -> pocaLuz = oscuro; if (oscuro) linterna = true }) { nuevo -> paso = nuevo }
+    }
+    BrilloMaximo()
     LaunchedEffect(paso) {
         if (paso == PasoVida.VERIFICADO) {
             delay(900) // deja ver la confirmación antes de registrar el marcaje
-            alVerificar()
+            alVerificar(if (registro) analizador.huellaRegistrada else null)
         }
     }
 
@@ -147,7 +170,6 @@ fun VerificacionFacial(tipo: TipoMarcaje, alVerificar: () -> Unit, alCancelar: (
 
         if (permiso) {
             val ejecutor = remember { Executors.newSingleThreadExecutor() }
-            val analizador = remember { LivenessAnalyzer { nuevo -> paso = nuevo } }
             val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
             var proveedor by remember { mutableStateOf<ProcessCameraProvider?>(null) }
             LaunchedEffect(Unit) {
@@ -163,12 +185,12 @@ fun VerificacionFacial(tipo: TipoMarcaje, alVerificar: () -> Unit, alCancelar: (
             DisposableEffect(Unit) {
                 onDispose {
                     proveedor?.unbindAll()
-                    analizador.cerrar()
+                    ejecutor.execute { analizador.cerrar() } // en el mismo hilo que analiza
                     ejecutor.shutdown()
                 }
             }
             AndroidView({ previewView }, Modifier.fillMaxSize())
-            MascaraEscaneo(paso, anchoOvalo.value, altoOvalo.value, centroY.value)
+            MascaraEscaneo(paso, anchoOvalo.value, altoOvalo.value, centroY.value, linterna)
 
             // Confirmación sobre el rostro
             val escalaCheck by animateFloatAsState(
@@ -187,18 +209,20 @@ fun VerificacionFacial(tipo: TipoMarcaje, alVerificar: () -> Unit, alCancelar: (
         }
 
         // Barra superior
+        val fondoTextos by animateColorAsState(if (linterna) Velo.copy(alpha = 0.9f) else Color.Transparent, label = "fondo")
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(28.dp)).background(fondoTextos)
                 .onGloballyPositioned { finBarra = it.boundsInRoot().bottom },
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = alCancelar, modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.14f))) {
-                Icon(Icons.Default.Close, "Cancelar", tint = Color.White)
+                Icon(Icons.Default.Close, tr("Cancelar"), tint = Color.White)
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Verificación facial", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(if (registro) tr("Registro de tu rostro") else tr("Verificación facial"), color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    "Marcaje de ${tipo.etiqueta.lowercase()}", color = Menta,
+                    tr("Marcaje de {0}", tipo.etiqueta.lowercase()), color = Menta,
                     style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold
                 )
             }
@@ -210,16 +234,31 @@ fun VerificacionFacial(tipo: TipoMarcaje, alVerificar: () -> Unit, alCancelar: (
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
                     .onGloballyPositioned { inicioPanel = it.boundsInRoot().top }
-                    .padding(horizontal = 20.dp).padding(bottom = 20.dp),
+                    .padding(horizontal = 12.dp).padding(bottom = 12.dp)
+                    .clip(RoundedCornerShape(24.dp)).background(fondoTextos)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                if (pocaLuz) {
+                    Row(
+                        Modifier.padding(bottom = 10.dp).clip(RoundedCornerShape(50)).background(AmbarAviso)
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.LightMode, null, tint = Velo, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(tr("Poca luz: acércate a una luz o mírala de frente"), color = Velo,
+                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    }
+                }
                 AnimatedContent(
                     targetState = paso,
                     transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(200)) },
                     label = "instruccion"
                 ) { p ->
                     Text(
-                        p.instruccion, color = if (p == PasoVida.VARIOS_ROSTROS) AmbarAviso else Color.White,
+                        if (registro && p == PasoVida.IDENTIDAD) tr("Registrando tu rostro") else p.instruccion,
+                        color = if (p.esAviso) AmbarAviso else Color.White,
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
                     )
@@ -227,16 +266,19 @@ fun VerificacionFacial(tipo: TipoMarcaje, alVerificar: () -> Unit, alCancelar: (
                 Spacer(Modifier.height(6.dp))
                 Text(
                     when (paso) {
-                        PasoVida.BUSCANDO_ROSTRO -> "Mantén el celular a la altura de tus ojos, con buena luz."
-                        PasoVida.PARPADEA -> "Cierra y abre los ojos una vez."
-                        PasoVida.GIRA_CABEZA -> "Un giro suave hacia la izquierda o la derecha."
-                        PasoVida.VARIOS_ROSTROS -> "Asegúrate de estar solo frente a la cámara."
-                        PasoVida.VERIFICADO -> "Registrando tu ${tipo.etiqueta.lowercase()}…"
+                        PasoVida.BUSCANDO_ROSTRO -> tr("Mantén el celular a la altura de tus ojos, con buena luz.")
+                        PasoVida.IDENTIDAD -> if (registro || !conIdentidad) tr("Mira de frente a la cámara un momento.") else tr("Mira de frente: comparamos con tu rostro registrado.")
+                        PasoVida.NO_COINCIDE -> tr("No se reconoce como el colaborador de esta cuenta. Mira de frente con buena luz; si cambió tu apariencia, pide a tu empleador restablecer tu rostro.")
+                        PasoVida.PARPADEA -> tr("Cierra y abre los ojos una vez.")
+                        PasoVida.GIRA_CABEZA -> tr("Un giro suave hacia la izquierda o la derecha.")
+                        PasoVida.MIRA_FRENTE -> tr("Confirmamos una última vez que eres tú.")
+                        PasoVida.VARIOS_ROSTROS -> tr("Asegúrate de estar solo frente a la cámara.")
+                        PasoVida.VERIFICADO -> tr("Registrando tu {0}…", tipo.etiqueta.lowercase())
                     },
                     color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(22.dp))
-                IndicadorPasos(paso.indice)
+                IndicadorPasos(paso.indice, if (!conIdentidad) tr("Rostro") else if (registro) tr("Registro") else tr("Identidad"))
                 Spacer(Modifier.height(22.dp))
                 Row(
                     Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f))
@@ -246,7 +288,7 @@ fun VerificacionFacial(tipo: TipoMarcaje, alVerificar: () -> Unit, alCancelar: (
                     Icon(Icons.Default.Lock, null, tint = Menta, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "Se procesa en tu celular · no se guarda",
+                        tr("Se procesa en tu celular · no se guarda la foto"),
                         color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium
                     )
                 }
@@ -257,14 +299,16 @@ fun VerificacionFacial(tipo: TipoMarcaje, alVerificar: () -> Unit, alCancelar: (
 
 /** Velo oscuro con ventana ovalada, anillo de progreso, esquinas guía y línea de escaneo. */
 @Composable
-private fun MascaraEscaneo(paso: PasoVida, anchoDp: Float, altoDp: Float, centroYDp: Float) {
+private fun MascaraEscaneo(paso: PasoVida, anchoDp: Float, altoDp: Float, centroYDp: Float, linterna: Boolean) {
+    // Pantalla-linterna: con poca luz el velo se vuelve blanco para iluminar el rostro
+    val velo by animateColorAsState(if (linterna) Color.White else Velo, tween(400), label = "velo")
     val progreso by animateFloatAsState(
         when (paso.indice) { 0 -> 0.06f; 1 -> 0.36f; 2 -> 0.68f; else -> 1f },
         tween(600, easing = FastOutSlowInEasing), label = "progreso"
     )
     val colorAnillo by animateColorAsState(
         when (paso) {
-            PasoVida.VARIOS_ROSTROS -> AmbarAviso
+            PasoVida.VARIOS_ROSTROS, PasoVida.NO_COINCIDE -> AmbarAviso
             PasoVida.VERIFICADO -> Esmeralda
             else -> Menta
         }, label = "anillo"
@@ -284,7 +328,8 @@ private fun MascaraEscaneo(paso: PasoVida, anchoDp: Float, altoDp: Float, centro
         val ovalo = Rect(Offset((size.width - w) / 2f, centroYDp.dp.toPx() - h / 2f), Size(w, h))
 
         // Velo con degradado y ventana transparente
-        drawRect(Brush.verticalGradient(listOf(Velo.copy(alpha = 0.92f), Velo.copy(alpha = 0.78f), Velo.copy(alpha = 0.96f))))
+        if (linterna) drawRect(velo)
+        else drawRect(Brush.verticalGradient(listOf(velo.copy(alpha = 0.92f), velo.copy(alpha = 0.78f), velo.copy(alpha = 0.96f))))
         drawOval(Color.Black, ovalo.topLeft, ovalo.size, blendMode = BlendMode.Clear)
 
         val trazo = 4.dp.toPx()
@@ -341,11 +386,11 @@ private fun MascaraEscaneo(paso: PasoVida, anchoDp: Float, altoDp: Float, centro
 
 /** Tres pasos de la prueba de vida con su estado. */
 @Composable
-private fun IndicadorPasos(actual: Int) {
+private fun IndicadorPasos(actual: Int, primero: String) {
     val pasos = listOf<Pair<String, ImageVector>>(
-        "Rostro" to Icons.Default.Face,
-        "Parpadeo" to Icons.Default.RemoveRedEye,
-        "Giro" to Icons.Default.ScreenRotation
+        primero to Icons.Default.Face,
+        tr("Parpadeo") to Icons.Default.RemoveRedEye,
+        tr("Giro") to Icons.Default.ScreenRotation
     )
     Row(verticalAlignment = Alignment.Top) {
         pasos.forEachIndexed { i, (nombre, icono) ->
@@ -397,11 +442,58 @@ private fun SinPermiso(modifier: Modifier, alSolicitar: () -> Unit) {
         Box(Modifier.size(72.dp).clip(CircleShape).background(Esmeralda), contentAlignment = Alignment.Center) {
             Icon(Icons.Default.PhotoCamera, null, tint = Color.White, modifier = Modifier.size(36.dp))
         }
-        Text("Activa la cámara", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(tr("Activa la cámara"), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(
-            "La usamos solo para comprobar que eres tú. La imagen se analiza en tu celular y se descarta al instante.",
+            tr("La usamos solo para comprobar que eres tú. La imagen se analiza en tu celular y se descarta al instante."),
             color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center
         )
-        Button(onClick = alSolicitar, colors = ButtonDefaults.buttonColors(containerColor = Esmeralda)) { Text("Conceder permiso") }
+        Button(onClick = alSolicitar, colors = ButtonDefaults.buttonColors(containerColor = Esmeralda)) { Text(tr("Conceder permiso")) }
+    }
+}
+
+/** Consentimiento expreso antes de registrar la huella facial (dato biométrico, Ley 29733). */
+@Composable
+private fun ConsentimientoRostro(alAceptar: () -> Unit, alCancelar: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Velo).statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.padding(24.dp).clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.08f)).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(Modifier.size(72.dp).clip(CircleShape).background(Esmeralda), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Face, null, tint = Color.White, modifier = Modifier.size(40.dp))
+            }
+            Text(tr("Registra tu rostro"), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                tr("Para que nadie más pueda marcar por ti, la primera vez registraremos tu rostro. ") +
+                    tr("En cada marcaje se comparará con este registro antes de la prueba de vida."),
+                color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center
+            )
+            Text(
+                tr("No se guarda ninguna foto: solo una huella facial de 128 números que no permite reconstruir tu imagen. ") +
+                    tr("Se usa únicamente para verificar tu asistencia y tu empleador puede borrarla cuando lo pidas."),
+                color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center
+            )
+            Button(onClick = alAceptar, colors = ButtonDefaults.buttonColors(containerColor = Esmeralda), modifier = Modifier.fillMaxWidth()) {
+                Text(tr("Acepto y registro mi rostro"))
+            }
+            TextButton(onClick = alCancelar) { Text(tr("Ahora no"), color = Color.White.copy(alpha = 0.8f)) }
+        }
+    }
+}
+
+/** Sube el brillo de la pantalla al máximo mientras se verifica el rostro y lo restaura al salir. */
+@Composable
+private fun BrilloMaximo() {
+    val context = LocalContext.current
+    DisposableEffect(Unit) {
+        var c: android.content.Context? = context
+        while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+        val ventana = (c as? android.app.Activity)?.window
+        val anterior = ventana?.attributes?.screenBrightness
+        ventana?.let { w -> w.attributes = w.attributes.apply { screenBrightness = 1f } }
+        onDispose {
+            ventana?.let { w -> w.attributes = w.attributes.apply { screenBrightness = anterior ?: -1f } }
+        }
     }
 }

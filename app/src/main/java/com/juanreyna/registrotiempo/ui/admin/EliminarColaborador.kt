@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.admin
 
+import com.juanreyna.registrotiempo.util.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,36 +44,36 @@ fun DialogoEliminarColaborador(u: Usuario, alConfirmar: (borrarHistorial: Boolea
     val listo = texto.trim() == PALABRA
     AlertDialog(
         onDismissRequest = alCerrar,
-        title = { Text("Eliminar cuenta de ${u.nombre}", color = Rojo, fontWeight = FontWeight.Bold) },
+        title = { Text(tr("Eliminar cuenta de {0}", u.nombre), color = Rojo, fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Se borrará de forma permanente su perfil: nombre, DNI, teléfono, foto, tarifa y horario.")
+                Text(tr("Se borrará de forma permanente su perfil: nombre, DNI, teléfono, foto, tarifa y horario."))
                 Text(
-                    "Ya no podrá marcar asistencia. Si vuelve a entrar con su cuenta de Google, la app le pedirá registrarse desde cero.",
+                    tr("Ya no podrá marcar asistencia. Si vuelve a entrar con su cuenta de Google, la app le pedirá registrarse desde cero."),
                     style = MaterialTheme.typography.bodySmall, color = TextoSecundario
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(borrarHistorial, { borrarHistorial = it }, colors = CheckboxDefaults.colors(checkedColor = Rojo))
-                    Text("Borrar también su historial de marcajes, justificaciones y alertas")
+                    Text(tr("Borrar también su historial de marcajes, justificaciones y alertas"))
                 }
                 Text(
                     if (borrarHistorial)
-                        "Importante: la ley peruana obliga a conservar los registros de asistencia. Exporta tus reportes antes de borrar su historial."
-                    else "Su historial se conserva y seguirá apareciendo en tus reportes.",
+                        tr("Importante: la ley peruana obliga a conservar los registros de asistencia. Exporta tus reportes antes de borrar su historial.")
+                    else tr("Su historial se conserva y seguirá apareciendo en tus reportes."),
                     style = MaterialTheme.typography.bodySmall, color = if (borrarHistorial) Rojo else TextoSecundario
                 )
                 OutlinedTextField(
                     texto, { texto = it.uppercase().take(12) }, Modifier.fillMaxWidth(),
-                    label = { Text("Escribe $PALABRA para confirmar") }, singleLine = true, shape = FormaCampo,
+                    label = { Text(tr("Escribe {0} para confirmar", PALABRA)) }, singleLine = true, shape = FormaCampo,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters)
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = { alConfirmar(borrarHistorial) }, enabled = listo) {
-                Text("Eliminar cuenta", color = if (listo) Rojo else TextoSecundario)
+                Text(tr("Eliminar cuenta"), color = if (listo) Rojo else TextoSecundario)
             }
         },
-        dismissButton = { TextButton(onClick = alCerrar) { Text("Cancelar") } }
+        dismissButton = { TextButton(onClick = alCerrar) { Text(tr("Cancelar")) } }
     )
 }

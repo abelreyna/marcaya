@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.perfil
 
+import com.juanreyna.registrotiempo.util.tr
+
 import com.juanreyna.registrotiempo.ui.admin.diasTexto
 import com.juanreyna.registrotiempo.ui.admin.horasPorDia
 import com.juanreyna.registrotiempo.ui.login.CampoDigitos
@@ -111,12 +113,12 @@ fun PerfilScreen(alVolver: () -> Unit, vm: PerfilViewModel = hiltViewModel()) {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", archivo)
         uriCamara = uri.toString()
         try { tomarFoto.launch(uri) } catch (e: ActivityNotFoundException) {
-            scope.launch { snackbar.showSnackbar("No se encontró una app de cámara en el dispositivo") }
+            scope.launch { snackbar.showSnackbar(tr("No se encontró una app de cámara en el dispositivo")) }
         }
     }
     val pedirPermisoCamara = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
         if (concedido) lanzarCamara()
-        else scope.launch { snackbar.showSnackbar("Se necesita permiso de cámara para tomar la foto") }
+        else scope.launch { snackbar.showSnackbar(tr("Se necesita permiso de cámara para tomar la foto")) }
     }
     fun abrirCamara() {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) lanzarCamara()
@@ -125,14 +127,14 @@ fun PerfilScreen(alVolver: () -> Unit, vm: PerfilViewModel = hiltViewModel()) {
 
     if (elegirOrigen) AlertDialog(
         onDismissRequest = { elegirOrigen = false },
-        title = { Text("Foto de perfil") },
-        text = { Text("¿Quieres tomar una foto ahora o elegir una de tu galería?") },
-        confirmButton = { TextButton({ elegirOrigen = false; abrirCamara() }) { Text("Tomar foto") } },
-        dismissButton = { TextButton({ elegirOrigen = false; abrirGaleria() }) { Text("Galería") } }
+        title = { Text(tr("Foto de perfil")) },
+        text = { Text(tr("¿Quieres tomar una foto ahora o elegir una de tu galería?")) },
+        confirmButton = { TextButton({ elegirOrigen = false; abrirCamara() }) { Text(tr("Tomar foto")) } },
+        dismissButton = { TextButton({ elegirOrigen = false; abrirGaleria() }) { Text(tr("Galería")) } }
     )
 
     Box(Modifier.fillMaxSize()) {
-        MarcoPantalla("Mi Perfil", subtitulo = "Foto y datos básicos", alVolver = alVolver) {
+        MarcoPantalla(tr("Mi Perfil"), subtitulo = tr("Foto y datos básicos"), alVolver = alVolver) {
             val u = ui.usuario
             if (u == null) { Cargando(); return@MarcoPantalla }
             val esAdmin = u.rol == Rol.ADMINISTRADOR
@@ -153,54 +155,54 @@ fun PerfilScreen(alVolver: () -> Unit, vm: PerfilViewModel = hiltViewModel()) {
                         contentAlignment = Alignment.Center
                     ) { CircularProgressIndicator(Modifier.size(32.dp), color = Color.White, strokeWidth = 3.dp) }
                 }
-                Text(u.nombre.ifBlank { "Sin nombre" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = AzulMarino)
+                Text(u.nombre.ifBlank { tr("Sin nombre") }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = AzulMarino)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ChipSimple(if (esAdmin) "Administrador" else "Colaborador", Teal)
-                    if (!esAdmin) ChipSimple(if (u.activo) "Enlace Activo" else "Desvinculado", if (u.activo) VerdeEsmeralda else Rojo)
+                    ChipSimple(if (esAdmin) tr("Administrador") else tr("Colaborador"), Teal)
+                    if (!esAdmin) ChipSimple(if (u.activo) tr("Enlace Activo") else tr("Desvinculado"), if (u.activo) VerdeEsmeralda else Rojo)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BotonPillContorno(
-                        "Cámara", ::abrirCamara,
+                        tr("Cámara"), ::abrirCamara,
                         Modifier.weight(1f), color = Teal, enabled = !ui.procesandoFoto, icono = Icons.Default.PhotoCamera
                     )
                     BotonPillContorno(
-                        "Galería", ::abrirGaleria,
+                        tr("Galería"), ::abrirGaleria,
                         Modifier.weight(1f), color = Teal, enabled = !ui.procesandoFoto, icono = Icons.Default.PhotoLibrary
                     )
                 }
                 if (u.foto.isNotBlank()) TextButton(vm::quitarFoto, enabled = !ui.procesandoFoto) {
                     Icon(Icons.Default.Delete, null, tint = Rojo, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(6.dp))
-                    Text("Quitar foto", color = Rojo)
+                    Text(tr("Quitar foto"), color = Rojo)
                 }
 
-                Seccion("Datos personales", borde = Borde) {
+                Seccion(tr("Datos personales"), borde = Borde) {
                     OutlinedTextField(
-                        nombre, { nombre = it.take(60) }, label = { Text("Nombre completo") }, singleLine = true,
+                        nombre, { nombre = it.take(60) }, label = { Text(tr("Nombre completo")) }, singleLine = true,
                         shape = FormaCampo, colors = coloresCampo(), modifier = Modifier.fillMaxWidth()
                     )
                     CampoDigitos(
-                        telefono, { telefono = Celular.limpiar(it) }, "Número de celular", Celular.DIGITOS,
+                        telefono, { telefono = Celular.limpiar(it) }, tr("Número de celular"), Celular.DIGITOS,
                         error = telefono.isNotEmpty() && !Celular.esValido(telefono) && (telefono.length == Celular.DIGITOS || telefono.first() != '9'),
-                        prefijo = "+51 ", ayuda = "Debe empezar con 9", teclado = KeyboardType.Phone
+                        prefijo = "+51 ", ayuda = tr("Debe empezar con 9"), teclado = KeyboardType.Phone
                     )
                     BotonPill(
-                        if (ui.guardando) "Guardando…" else "Guardar cambios", { vm.guardarDatos(nombre, telefono) },
+                        if (ui.guardando) tr("Guardando…") else tr("Guardar cambios"), { vm.guardarDatos(nombre, telefono) },
                         Modifier.fillMaxWidth(), enabled = hayCambios && nombre.isNotBlank() && (telefono.isEmpty() || Celular.esValido(telefono)) && !ui.guardando, alto = 48.dp
                     )
                 }
 
-                Seccion("Información de la cuenta", borde = Borde) {
-                    FilaDato("Correo (Google)", u.correo.ifBlank { "—" })
+                Seccion(tr("Información de la cuenta"), borde = Borde) {
+                    FilaDato(tr("Correo (Google)"), u.correo.ifBlank { "—" })
                     HorizontalDivider(color = Borde)
-                    FilaDato("Rol", if (esAdmin) "Administrador" else "Colaborador")
+                    FilaDato(tr("Rol"), if (esAdmin) tr("Administrador") else tr("Colaborador"))
                     HorizontalDivider(color = Borde)
-                    FilaDato(if (esAdmin) "Empresa" else "Empleador", ui.empresa?.nombreComercial?.ifBlank { null } ?: "—")
+                    FilaDato(if (esAdmin) tr("Empresa") else tr("Empleador"), ui.empresa?.nombreComercial?.ifBlank { null } ?: "—")
                     if (esAdmin) {
                         HorizontalDivider(color = Borde)
-                        FilaDato("Código de Administrador", ui.empresa?.codigoAdministrador ?: "—", colorValor = Teal)
+                        FilaDato(tr("Código de Administrador"), ui.empresa?.codigoAdministrador ?: "—", colorValor = Teal)
                         HorizontalDivider(color = Borde)
-                        FilaDato("Plan", ui.empresa?.plan ?: "FREE")
+                        FilaDato(tr("Plan"), ui.empresa?.plan ?: "FREE")
                     } else {
                         HorizontalDivider(color = Borde)
                         FilaDato(u.tipoDocumento.etiqueta, u.dni.ifBlank { "—" })
@@ -211,19 +213,19 @@ fun PerfilScreen(alVolver: () -> Unit, vm: PerfilViewModel = hiltViewModel()) {
                                 FilaDato(dia, horas)
                             }
                         } else {
-                            FilaDato("Horario", "${u.horario.entrada} – ${u.horario.salida}")
+                            FilaDato(tr("Horario"), "${u.horario.entrada} – ${u.horario.salida}")
                             HorizontalDivider(color = Borde)
-                            FilaDato("Descanso", "${u.horario.inicioDescanso} – ${u.horario.finDescanso}")
+                            FilaDato(tr("Descanso"), "${u.horario.inicioDescanso} – ${u.horario.finDescanso}")
                             HorizontalDivider(color = Borde)
-                            FilaDato("Días", u.horario.diasTexto())
+                            FilaDato(tr("Días"), u.horario.diasTexto())
                         }
                         HorizontalDivider(color = Borde)
-                        FilaDato("Tolerancia", "${u.horario.toleranciaMin} min")
+                        FilaDato(tr("Tolerancia"), "${u.horario.toleranciaMin} min")
                     }
                 }
                 Text(
-                    if (esAdmin) "El correo y el código de la empresa no se pueden modificar."
-                    else "El DNI, el horario y la tarifa solo los puede cambiar tu administrador.",
+                    if (esAdmin) tr("El correo y el código de la empresa no se pueden modificar.")
+                    else tr("El DNI, el horario y la tarifa solo los puede cambiar tu administrador."),
                     style = MaterialTheme.typography.bodySmall, color = TextoSecundario
                 )
                 Spacer(Modifier.height(8.dp))

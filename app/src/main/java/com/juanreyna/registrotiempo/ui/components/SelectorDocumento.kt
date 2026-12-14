@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.components
 
+import com.juanreyna.registrotiempo.util.tr
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DropdownMenu
@@ -27,8 +29,8 @@ fun SelectorDocumento(tipo: TipoDocumento?, alCambiar: (TipoDocumento) -> Unit, 
     var abierto by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = abierto, onExpandedChange = { abierto = it }, modifier = modifier) {
         OutlinedTextField(
-            tipo?.nombreCorto ?: "Selecciona tu documento", {}, readOnly = true, singleLine = true,
-            label = { Text("Tipo de documento") },
+            tipo?.nombreCorto ?: tr("Selecciona tu documento"), {}, readOnly = true, singleLine = true,
+            label = { Text(tr("Tipo de documento")) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(abierto) },
             shape = FormaCampo, colors = coloresCampo(),
             modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
@@ -39,7 +41,7 @@ fun SelectorDocumento(tipo: TipoDocumento?, alCambiar: (TipoDocumento) -> Unit, 
                     text = {
                         Column {
                             Text(t.nombreLargo, fontWeight = if (t == tipo) FontWeight.Bold else FontWeight.Normal)
-                            Text("${t.etiqueta} · ${t.digitos} dígitos", color = TextoSecundario)
+                            Text(tr("{0} · {1} dígitos", t.etiqueta, t.digitos), color = TextoSecundario)
                         }
                     },
                     onClick = { alCambiar(t); abierto = false }

@@ -1,5 +1,7 @@
 package com.juanreyna.registrotiempo.ui.admin
 
+import com.juanreyna.registrotiempo.util.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,7 +66,7 @@ import com.juanreyna.registrotiempo.ui.theme.TealClaro
 import com.juanreyna.registrotiempo.ui.theme.TextoSecundario
 import com.juanreyna.registrotiempo.util.Fechas
 
-private val SUGERENCIAS = listOf("Adelanto de sueldo", "Faltante de caja", "Daño de material", "Préstamo", "Uniforme / EPP", "Consumo")
+private val SUGERENCIAS = listOf(tr("Adelanto de sueldo"), tr("Faltante de caja"), tr("Daño de material"), tr("Préstamo"), tr("Uniforme / EPP"), tr("Consumo"))
 
 /** Pestaña Equipo: descuentos aplicados en el mes y botón para aplicar uno nuevo. */
 @Composable
@@ -78,14 +80,14 @@ internal fun SeccionDescuentos(
     var nuevo by rememberSaveable { mutableStateOf(false) }
     var anulando by remember { mutableStateOf<Descuento?>(null) }
 
-    Seccion("Descuentos al personal", borde = Borde) {
+    Seccion(tr("Descuentos al personal"), borde = Borde) {
         Text(
-            "Aplica un descuento a un trabajador (adelanto, faltante, daño, etc.). Se resta de su pago de ese día y le llega como notificación.",
+            tr("Aplica un descuento a un trabajador (adelanto, faltante, daño, etc.). Se resta de su pago de ese día y le llega como notificación."),
             style = MaterialTheme.typography.bodySmall, color = TextoSecundario
         )
         if (delMes.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${Fechas.etiquetaMes(mes)} · ${delMes.size} descuento(s)", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Text(tr("{0} · {1} descuento(s)", Fechas.etiquetaMes(mes), delMes.size), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                 Text("−${dinero(mon, delMes.sumOf { it.monto })}", color = Rojo, fontWeight = FontWeight.Bold)
             }
             (if (verTodos) delMes else delMes.take(4)).forEach { d ->
@@ -97,12 +99,12 @@ internal fun SeccionDescuentos(
                         Text(d.motivo, style = MaterialTheme.typography.bodySmall, color = TextoSecundario, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     Text("−${dinero(mon, d.monto)}", color = Rojo, fontWeight = FontWeight.Bold)
-                    IconButton(onClick = { anulando = d }) { Icon(Icons.Default.DeleteOutline, "Anular descuento", tint = TextoSecundario) }
+                    IconButton(onClick = { anulando = d }) { Icon(Icons.Default.DeleteOutline, tr("Anular descuento"), tint = TextoSecundario) }
                 }
             }
-            if (delMes.size > 4) TextButton(onClick = { verTodos = !verTodos }) { Text(if (verTodos) "Ver menos" else "Ver los ${delMes.size}") }
+            if (delMes.size > 4) TextButton(onClick = { verTodos = !verTodos }) { Text(if (verTodos) tr("Ver menos") else tr("Ver los {0}", delMes.size)) }
         }
-        BotonPill("Aplicar descuento", { nuevo = true }, color = Rojo, icono = Icons.Default.MoneyOff, alto = 46.dp, enabled = colaboradores.isNotEmpty())
+        BotonPill(tr("Aplicar descuento"), { nuevo = true }, color = Rojo, icono = Icons.Default.MoneyOff, alto = 46.dp, enabled = colaboradores.isNotEmpty())
     }
 
     if (nuevo) DialogoDescuento(colaboradores, mon, alCerrar = { nuevo = false }) { u, concepto, motivo, monto, fecha ->
@@ -111,12 +113,12 @@ internal fun SeccionDescuentos(
     anulando?.let { d ->
         AlertDialog(
             onDismissRequest = { anulando = null },
-            title = { Text("¿Anular este descuento?", color = Rojo, fontWeight = FontWeight.Bold) },
+            title = { Text(tr("¿Anular este descuento?"), color = Rojo, fontWeight = FontWeight.Bold) },
             text = {
-                Text("${d.colaboradorNombre} · ${d.concepto} del ${Fechas.fechaCorta(d.fecha)} por ${dinero(mon, d.monto)}. Se quitará de su pago y de la boleta.")
+                Text(tr("{0} · {1} del {2} por {3}. Se quitará de su pago y de la boleta.", d.colaboradorNombre, d.concepto, Fechas.fechaCorta(d.fecha), dinero(mon, d.monto)))
             },
-            confirmButton = { TextButton(onClick = { alAnular(d); anulando = null }) { Text("Anular", color = Rojo) } },
-            dismissButton = { TextButton(onClick = { anulando = null }) { Text("Cancelar") } }
+            confirmButton = { TextButton(onClick = { alAnular(d); anulando = null }) { Text(tr("Anular"), color = Rojo) } },
+            dismissButton = { TextButton(onClick = { anulando = null }) { Text(tr("Cancelar")) } }
         )
     }
 }
@@ -139,10 +141,10 @@ private fun DialogoDescuento(
 
     AlertDialog(
         onDismissRequest = alCerrar,
-        title = { Text("Aplicar descuento", fontWeight = FontWeight.Bold, color = AzulMarino) },
+        title = { Text(tr("Aplicar descuento"), fontWeight = FontWeight.Bold, color = AzulMarino) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("1. Trabajador", fontWeight = FontWeight.SemiBold)
+                Text(tr("1. Trabajador"), fontWeight = FontWeight.SemiBold)
                 val u = elegido
                 if (u != null) {
                     Row(
@@ -155,11 +157,11 @@ private fun DialogoDescuento(
                             Text(u.nombre, fontWeight = FontWeight.SemiBold)
                             if (u.dni.isNotBlank()) Text("${u.tipoDocumento.etiqueta} ${u.dni}", style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
                         }
-                        IconButton(onClick = { elegido = null }) { Icon(Icons.Default.Close, "Cambiar trabajador") }
+                        IconButton(onClick = { elegido = null }) { Icon(Icons.Default.Close, tr("Cambiar trabajador")) }
                     }
                 } else {
                     OutlinedTextField(
-                        busqueda, { busqueda = it }, placeholder = { Text("Buscar por nombre o DNI…") },
+                        busqueda, { busqueda = it }, placeholder = { Text(tr("Buscar por nombre o DNI…")) },
                         leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true,
                         shape = FormaCampo, colors = coloresCampo(), modifier = Modifier.fillMaxWidth()
                     )
@@ -181,13 +183,13 @@ private fun DialogoDescuento(
                                 }
                             }
                         }
-                        if (encontrados.isEmpty()) Text("Sin resultados", Modifier.padding(12.dp), color = TextoSecundario)
+                        if (encontrados.isEmpty()) Text(tr("Sin resultados"), Modifier.padding(12.dp), color = TextoSecundario)
                     }
                 }
 
-                Text("2. Descuento", fontWeight = FontWeight.SemiBold)
+                Text(tr("2. Descuento"), fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
-                    concepto, { if (it.length <= 80) concepto = it }, label = { Text("Nombre del descuento") }, singleLine = true,
+                    concepto, { if (it.length <= 80) concepto = it }, label = { Text(tr("Nombre del descuento")) }, singleLine = true,
                     shape = FormaCampo, colors = coloresCampo(), modifier = Modifier.fillMaxWidth()
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -199,21 +201,21 @@ private fun DialogoDescuento(
                     }
                 }
                 OutlinedTextField(
-                    motivo, { if (it.length <= 300) motivo = it }, label = { Text("Motivo") },
-                    placeholder = { Text("Ej.: Adelanto solicitado el lunes") }, minLines = 2,
+                    motivo, { if (it.length <= 300) motivo = it }, label = { Text(tr("Motivo")) },
+                    placeholder = { Text(tr("Ej.: Adelanto solicitado el lunes")) }, minLines = 2,
                     shape = FormaCampo, colors = coloresCampo(), modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         montoTxt, { t -> if (t.length <= 9 && t.all { it.isDigit() || it == '.' || it == ',' }) montoTxt = t },
-                        label = { Text("Monto") }, prefix = { Text("$mon ") }, singleLine = true,
+                        label = { Text(tr("Monto")) }, prefix = { Text("${mon} ") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         shape = FormaCampo, colors = coloresCampo(), modifier = Modifier.weight(1f)
                     )
-                    CampoFecha("Día del descuento", fecha, Modifier.weight(1f)) { fecha = it }
+                    CampoFecha(tr("Día del descuento"), fecha, Modifier.weight(1f)) { fecha = it }
                 }
                 if (u != null && monto != null && monto > 0) Text(
-                    "Se descontará ${dinero(mon, monto)} del pago de ${u.nombre} del ${Fechas.fechaCorta(fecha)}. Le llegará una notificación y no podrá modificarlo.",
+                    tr("Se descontará {0} del pago de {1} del {2}. Le llegará una notificación y no podrá modificarlo.", dinero(mon, monto), u.nombre, Fechas.fechaCorta(fecha)),
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(RojoTinte).padding(10.dp),
                     style = MaterialTheme.typography.bodySmall, color = Color(0xFF7A1F1C)
                 )
@@ -224,16 +226,16 @@ private fun DialogoDescuento(
             TextButton(onClick = {
                 val u = elegido
                 error = when {
-                    u == null -> "Elige al trabajador"
-                    concepto.isBlank() -> "Escribe el nombre del descuento"
-                    motivo.isBlank() -> "Escribe el motivo"
-                    monto == null || monto <= 0 -> "Ingresa un monto mayor a 0"
-                    fecha > Fechas.hoy() -> "La fecha no puede ser futura"
+                    u == null -> tr("Elige al trabajador")
+                    concepto.isBlank() -> tr("Escribe el nombre del descuento")
+                    motivo.isBlank() -> tr("Escribe el motivo")
+                    monto == null || monto <= 0 -> tr("Ingresa un monto mayor a 0")
+                    fecha > Fechas.hoy() -> tr("La fecha no puede ser futura")
                     else -> null
                 }
                 if (error == null && u != null && monto != null) alConfirmar(u, concepto.trim(), motivo.trim(), monto, fecha)
-            }) { Text("Aplicar descuento", color = Rojo, fontWeight = FontWeight.Bold) }
+            }) { Text(tr("Aplicar descuento"), color = Rojo, fontWeight = FontWeight.Bold) }
         },
-        dismissButton = { TextButton(onClick = alCerrar) { Text("Cancelar") } }
+        dismissButton = { TextButton(onClick = alCerrar) { Text(tr("Cancelar")) } }
     )
 }
