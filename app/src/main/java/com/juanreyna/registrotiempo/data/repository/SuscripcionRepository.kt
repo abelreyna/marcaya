@@ -58,7 +58,7 @@ sealed interface EstadoCompra {
 class SuscripcionRepository @Inject constructor(@ApplicationContext context: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val db by lazy { FirebaseFirestore.getInstance() }
+    private val db get() = FirebaseFirestore.getInstance()
     private var adminActual: String? = null
 
     private val _planes = MutableStateFlow<List<PlanPremium>>(emptyList())

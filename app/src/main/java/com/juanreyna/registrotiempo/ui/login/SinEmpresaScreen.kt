@@ -1,5 +1,6 @@
 package com.juanreyna.registrotiempo.ui.login
 
+import com.juanreyna.registrotiempo.domain.model.CodigoEmpresa
 import com.juanreyna.registrotiempo.util.tr
 
 import androidx.compose.foundation.layout.Arrangement
@@ -51,11 +52,11 @@ fun SinEmpresaScreen(estado: EstadoSesion, alVincular: (String) -> Unit, alElimi
             )
             Seccion(tr("Unirme a una empresa")) {
                 OutlinedTextField(
-                    codigo, { codigo = it.uppercase().take(10) }, Modifier.fillMaxWidth(),
-                    label = { Text(tr("Código de Administrador (ADM-0000-X)")) }, singleLine = true, shape = FormaCampo, colors = coloresCampo(),
+                    codigo, { codigo = it.uppercase().take(CodigoEmpresa.LARGO_MAXIMO) }, Modifier.fillMaxWidth(),
+                    label = { Text(tr("Código de Administrador (ADM-0000-XXXXX)")) }, singleLine = true, shape = FormaCampo, colors = coloresCampo(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters)
                 )
-                BotonPill(tr("Vincularme"), { alVincular(codigo.trim()) }, enabled = !estado.procesando && codigo.matches(Regex("ADM-\\d{4}-[A-Z]")))
+                BotonPill(tr("Vincularme"), { alVincular(codigo.trim()) }, enabled = !estado.procesando && CodigoEmpresa.esValido(codigo))
                 if (!eliminar) estado.error?.let { Text(it, color = Rojo, style = MaterialTheme.typography.bodySmall) }
             }
             BotonPillContorno(tr("Cerrar sesión"), alCerrarSesion, Modifier.fillMaxWidth(), color = AzulMarino)

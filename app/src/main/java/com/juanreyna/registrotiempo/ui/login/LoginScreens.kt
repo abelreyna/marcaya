@@ -1,5 +1,6 @@
 package com.juanreyna.registrotiempo.ui.login
 
+import com.juanreyna.registrotiempo.domain.model.CodigoEmpresa
 import com.juanreyna.registrotiempo.util.tr
 
 import androidx.compose.runtime.remember
@@ -249,7 +250,7 @@ fun RegistroScreen(
                             )
                         }
                     }
-                    Text(tr("Se generará tu Código de Administrador (ej. ADM-8392-X). Plan inicial: FREE."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                    Text(tr("Se generará tu Código de Administrador (ej. ADM-8392-KXWTR). Plan inicial: FREE."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
                     BotonPill(tr("Crear Cuenta"), { alRegistrarAdmin(nombre.trim(), empresa.trim(), horario.copy(toleranciaMin = tolerancia.toInt()), sshh) },
                         enabled = !estado.procesando && nombre.isNotBlank() && empresa.isNotBlank() && horario.jornadasValidas() && toleranciaValida(tolerancia))
                 }
@@ -263,12 +264,12 @@ fun RegistroScreen(
                     CampoDigitos(telefono, { telefono = Celular.limpiar(it) }, tr("Número de celular"), Celular.DIGITOS,
                         error = telefono.isNotEmpty() && !Celular.esValido(telefono) && (telefono.length == Celular.DIGITOS || telefono.first() != '9'),
                         prefijo = "+51 ", ayuda = tr("Debe empezar con 9"), teclado = KeyboardType.Phone)
-                    Campo(codigo, { codigo = it.uppercase().take(10) }, tr("Código de Administrador"),
+                    Campo(codigo, { codigo = it.uppercase().take(CodigoEmpresa.LARGO_MAXIMO) }, tr("Código de Administrador"),
                         KeyboardOptions(capitalization = KeyboardCapitalization.Characters), obligatorio = true)
-                    Text(tr("Proporcionado por tu jefe (formato ADM-XXXX-X)."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                    Text(tr("Proporcionado por tu jefe (formato ADM-0000-XXXXX)."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
                     BotonPill(tr("Registrarse"), { tipoDoc?.let { alRegistrarColaborador(nombre.trim(), it, dni, telefono, codigo.trim()) } },
                         enabled = !estado.procesando && nombre.isNotBlank() && tipoDoc?.esValido(dni) == true && Celular.esValido(telefono) &&
-                            codigo.matches(Regex("ADM-\\d{4}-[A-Z]")))
+                            CodigoEmpresa.esValido(codigo))
                 }
                 null -> Text(tr("Elige cómo usarás la aplicación."), color = TextoSecundario)
             }

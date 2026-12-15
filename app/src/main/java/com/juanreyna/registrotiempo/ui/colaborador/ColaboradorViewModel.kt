@@ -270,7 +270,10 @@ class ColaboradorViewModel @Inject constructor(
                 }
             }
         } catch (ex: Exception) {
-            mensaje.value = tr("Error al registrar: {0}", ex.message)
+            val denegado = (ex as? com.google.firebase.firestore.FirebaseFirestoreException)?.code ==
+                com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED
+            mensaje.value = if (denegado) tr("El servidor no aceptó el marcaje. Pon la fecha y hora del teléfono en automático, espera un minuto e inténtalo de nuevo.")
+                else tr("Error al registrar: {0}", ex.message)
         } finally {
             procesando.value = false
         }

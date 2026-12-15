@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo conexiones cifradas (HTTPS) y solo autoridades del sistema: un certificado instalado por el usuario
+     (proxies que espían el tráfico) no es aceptado. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -1,11 +1,13 @@
 package com.juanreyna.registrotiempo.ui
 
+import com.juanreyna.registrotiempo.util.ArchivosTemporales
 import com.juanreyna.registrotiempo.util.tr
 
 import com.juanreyna.registrotiempo.domain.model.TipoDocumento
 import android.widget.Toast
 import android.app.Activity
 import android.app.Application
+import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.messaging.FirebaseMessaging
@@ -193,6 +195,7 @@ class SesionViewModel @Inject constructor(
             store.limpiar()
             getApplication<Application>().getSharedPreferences("avisos_incidencias", 0).edit().clear().apply()
             getApplication<Application>().getSharedPreferences("notif_leidas", 0).edit().clear().apply()
+            ArchivosTemporales.borrarTodo(getApplication())
         }.onSuccess {
             Toast.makeText(getApplication(), tr("Tu cuenta fue eliminada. Puedes volver a registrarte cuando quieras."), Toast.LENGTH_LONG).show()
             _estado.update { EstadoSesion(destino = Destino.Login) }
@@ -208,8 +211,19 @@ class SesionViewModel @Inject constructor(
     fun limpiarError() = _estado.update { it.copy(error = null) }
 
     fun cerrarSesion(activity: Activity?) = viewModelScope.launch {
+        val app = getApplication<Application>()
+        val sesion = store.leer()
+        // Un marcaje hecho sin conexión aún no enviado no se puede perder: en ese caso no se borra la copia local
+        val sinPendientes = runCatching { repo.sinPendientes() }.getOrDefault(false)
+        sesion?.adminId?.takeIf { it.isNotBlank() }?.let { runCatching { FirebaseMessaging.getInstance().unsubscribeFromTopic("empresa_$it") } }
         auth.cerrarSesion(activity)
         store.limpiar()
+        ArchivosTemporales.borrarTodo(app)
         _estado.update { EstadoSesion(destino = Destino.Login) }
+        if (sinPendientes) runCatching { repo.borrarDatosLocales() }
+        // Se abre de cero para que ninguna pantalla conserve en memoria los datos de la sesión anterior
+        activity?.let {
+            it.startActivity(Intent(it, it.javaClass).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        }
     }
 }

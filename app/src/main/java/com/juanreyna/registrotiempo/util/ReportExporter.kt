@@ -241,11 +241,11 @@ object ReportExporter {
         resumenes.forEach { r ->
             val b = r.boleta
             sb.appendLine(
-                listOf(
+                Csv.fila(
                     r.usuario.nombre, r.usuario.dni, b.modo.name, r.dias.size, "%.2f".format(r.horasTotales),
                     r.tardanzas, "%.2f".format(b.totalIngresos), "%.2f".format(b.totalDescuentos),
                     "%.2f".format(b.netoAPagar), "%.2f".format(b.costoEmpleador), empresa.moneda.simbolo
-                ).joinToString(";")
+                )
             )
         }
         f.writeText(sb.toString())
@@ -323,11 +323,11 @@ object ReportExporter {
         costos.flatMap { it.dias }.sortedWith(compareBy({ it.fecha }, { it.colaborador.nombre })).forEach { d ->
             val u = d.colaborador
             sb.appendLine(
-                listOf(
+                Csv.fila(
                     d.fecha, u.nombre, u.dni, u.configPago.modo.name, hm(d.ingreso), hm(d.salida),
                     horas(d.minutosOrdinarios), horas(d.minutosExtra), d.minutosTarde, d.minutosExcesoDescanso,
                     "%.2f".format(d.valorHora), "%.2f".format(d.montoOrdinario), "%.2f".format(d.montoExtra), "%.2f".format(d.total), mon
-                ).joinToString(";")
+                )
             )
         }
         sb.appendLine()
@@ -336,11 +336,11 @@ object ReportExporter {
         costos.forEach { c ->
             val b = c.boleta
             sb.appendLine(
-                listOf(
+                Csv.fila(
                     c.colaborador.nombre, c.colaborador.dni, c.dias.size, horas(c.minutosTrabajados), horas(c.minutosExtra),
                     "%.2f".format(c.pagadoPorDias), "%.2f".format(b.totalIngresos), "%.2f".format(b.totalDescuentos),
                     "%.2f".format(b.netoAPagar), "%.2f".format(b.costoEmpleador), mon
-                ).joinToString(";")
+                )
             )
         }
         f.writeText(sb.toString())

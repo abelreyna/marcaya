@@ -25,6 +25,7 @@ import com.juanreyna.registrotiempo.domain.model.EstadoJustificacion
 import com.juanreyna.registrotiempo.domain.model.Geocerca
 import com.juanreyna.registrotiempo.domain.model.Horario
 import com.juanreyna.registrotiempo.domain.model.Justificacion
+import com.juanreyna.registrotiempo.domain.model.CodigoEmpresa
 import com.juanreyna.registrotiempo.domain.model.Marcaje
 import com.juanreyna.registrotiempo.domain.model.ModoPago
 import com.juanreyna.registrotiempo.domain.model.MotivoJustificacion
@@ -51,6 +52,7 @@ import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
@@ -65,7 +67,8 @@ import kotlin.random.Random
  */
 @Singleton
 class FirestoreRepository @Inject constructor() {
-    private val db: FirebaseFirestore by lazy { FirebaseFirestore.getInstance() }
+    // Siempre la instancia vigente: al cerrar sesión la anterior se apaga para borrar sus datos del teléfono
+    private val db: FirebaseFirestore get() = FirebaseFirestore.getInstance()
     private val usuarios get() = db.collection("usuarios")
     private val empresas get() = db.collection("empresas")
     private val codigos get() = db.collection("codigos")
@@ -99,7 +102,9 @@ class FirestoreRepository @Inject constructor() {
         if (e !is FirebaseFirestoreException) return@retryWhen false
         android.util.Log.w("Firestore", "Lectura fallida (${e.code}): ${e.message}")
         fallidas.update { it + clave }
-        delay((15_000L shl intento.coerceAtMost(5).toInt()).coerceAtMost(300_000L))
+        // Con algo de azar: si el servicio se cae, los teléfonos no vuelven a pedir todos en el mismo segundo
+        val espera = (15_000L shl intento.coerceAtMost(5).toInt()).coerceAtMost(300_000L)
+        delay(espera + Random.nextLong(espera / 2))
         true
     }.onCompletion {
         fallidas.update { it - clave }
@@ -151,6 +156,16 @@ class FirestoreRepository @Inject constructor() {
             }
             awaitClose { reg.remove() }
         }.conflate().conReintento(clave)
+    }
+
+    /** true si todo lo marcado ya llegó al servidor (sin conexión puede quedar un marcaje por enviar). */
+    suspend fun sinPendientes(): Boolean = withTimeoutOrNull(4_000) { db.waitForPendingWrites().await(); true } ?: false
+
+    /** Borra del teléfono la copia local de la empresa (nombres, DNI, sueldos, marcajes). Solo sin sesión iniciada. */
+    suspend fun borrarDatosLocales() {
+        val actual = db
+        actual.terminate().await()
+        actual.clearPersistence().await()
     }
 
     // ---------- Huella facial (reconocimiento 1:1) ----------
@@ -251,7 +266,7 @@ class FirestoreRepository @Inject constructor() {
 
     private suspend fun reservarCodigoUnico(uid: String, horario: Horario): String {
         repeat(10) {
-            val codigo = "ADM-%04d-%c".format(Random.nextInt(0, 10_000), ('A'..'Z').random())
+            val codigo = CodigoEmpresa.generar()
             val ref = codigos.document(codigo)
             val ok = db.runTransaction { tx ->
                 if (tx.get(ref).exists()) false

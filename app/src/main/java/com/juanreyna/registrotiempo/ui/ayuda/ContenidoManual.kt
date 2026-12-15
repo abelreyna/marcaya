@@ -70,7 +70,7 @@ object ContenidoManual {
 
     val recorridoAdmin get() = listOf(
         PasoRecorrido(Icons.Default.Share, tr("1. Comparte tu código"),
-            tr("En el Panel está tu Código de Administrador (ej. ADM-1234-X). Envíalo por WhatsApp: cada trabajador lo ingresa al registrarse y queda en tu equipo con tu horario.")),
+            tr("En el Panel está tu Código de Administrador (ej. ADM-1234-KXWTR). Envíalo por WhatsApp: cada trabajador lo ingresa al registrarse y queda en tu equipo con tu horario.")),
         PasoRecorrido(Icons.Default.Map, tr("2. Define tu zona de trabajo"),
             tr("En Zonas fija el punto de tu local u obra y el radio en metros. Solo se podrá marcar dentro de esa zona.")),
         PasoRecorrido(Icons.Default.Groups, tr("3. Configura cómo pagas"),
@@ -293,7 +293,7 @@ object ContenidoManual {
                     tr("Abre Marcaya y toca «Continuar con Google»."),
                     tr("Elige la tarjeta «Colaborador»."),
                     tr("Escribe tu nombre completo, elige DNI o Carnet de Extranjería y escribe el número."),
-                    tr("Escribe tu celular (9 dígitos, empieza con 9) y el Código de Administrador (ADM-0000-X)."),
+                    tr("Escribe tu celular (9 dígitos, empieza con 9) y el Código de Administrador (ADM-0000-XXXXX)."),
                     tr("Toca «Registrarse»: quedas en el equipo con el horario de tu empresa.")
                 ),
                 listOf(tr("La app recuerda tu sesión: la próxima vez se abre directo en Marcaje."))),

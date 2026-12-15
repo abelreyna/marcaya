@@ -21,6 +21,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Otras apps no pueden dibujar encima, y la vista previa de "apps recientes" no muestra DNI ni sueldos
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setHideOverlayWindows(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         updates = InAppUpdates(this)
         updates.verificar()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

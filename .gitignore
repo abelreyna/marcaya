@@ -17,3 +17,6 @@ keystore.properties
 
 # Copia local de las capturas (versionadas en docs/screenshots)
 /capturas_app_registro_tiempo_personal/
+
+# Pruebas de reglas
+firestore-tests/node_modules/

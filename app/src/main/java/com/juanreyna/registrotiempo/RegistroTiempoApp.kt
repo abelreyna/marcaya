@@ -15,6 +15,7 @@ class RegistroTiempoApp : Application() {
         super.onCreate()
         com.juanreyna.registrotiempo.util.I18n.iniciar(this)
         AsistenciaMessagingService.crearCanal(this)
+        runCatching { com.juanreyna.registrotiempo.util.ArchivosTemporales.borrarAntiguos(this) }
         if (FirebaseState.estaConfigurado(this)) {
             // Play Integrity en release; proveedor de depuración en debug (ver src/debug y src/release)
             AppCheckInstaller.instalar()

@@ -8,7 +8,7 @@
 
 **Control de asistencia para Android con validación facial, geocercas GPS y cálculo de pagos según la ley peruana.**
 
-![Versión](https://img.shields.io/badge/versión-1.0.3-13294B)
+![Versión](https://img.shields.io/badge/versión-1.0.4-13294B)
 ![Android](https://img.shields.io/badge/Android-7.0%20a%2016-0F8B6D)
 ![Idiomas](https://img.shields.io/badge/idiomas-ES%20·%20EN%20·%20FR%20·%20PT-0F8B6D)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.20-7F52FF)
@@ -29,6 +29,13 @@ El colaborador marca su asistencia desde el celular y la app verifica que **es �
 - **Hora a prueba de trampas:** cada marcaje usa la hora del servidor de Google, no la del celular.
 - **Costo cero de infraestructura:** funciona dentro del plan gratuito de Firebase.
 - **En 4 idiomas:** español, inglés, francés y portugués, según el idioma del teléfono o el que elijas en Ajustes.
+
+## Novedades de la versión 1.0.4
+
+- **Más seguridad:** las reglas de la base de datos validan cada dato, la fecha del servidor y la zona de trabajo; un marcaje ya registrado no se puede modificar. Al cerrar sesión se borran los datos guardados en el teléfono.
+- **Códigos de empresa más difíciles de adivinar:** las empresas nuevas reciben un código `ADM-0000-XXXXX`. Los códigos anteriores siguen funcionando.
+- **Trabajador de confianza:** solo se avisa si marca fuera de zona o no marca su salida; sus horas y su pago no cambian.
+- **Salida desde el descanso:** el colaborador puede terminar su jornada sin volver a marcar el regreso.
 
 ## Novedades de la versión 1.0.3
 
@@ -60,7 +67,7 @@ El colaborador marca su asistencia desde el celular y la app verifica que **es �
 | **Horarios flexibles** | Días laborables de lunes a domingo, tolerancia y **horario distinto por día** (p. ej. lunes en la mañana, martes en la tarde, domingo en la mañana), con o sin descanso. |
 | **Alertas por tolerancia** | Pasada la tolerancia (5 min por defecto) se genera una incidencia que el colaborador debe justificar: ingreso tarde, descanso antes o después de lo programado, retorno tardío y salida antes o después del horario. |
 | **Geocercas** | Mapa de Google para fijar la sede y el radio de cobertura (5 m a 150 m). |
-| **Gestión del equipo** | Código de empresa para invitar (`ADM-XXXX-X`), alta, baja, desvinculación y eliminación de cuentas. |
+| **Gestión del equipo** | Código de empresa para invitar (`ADM-0000-XXXXX`), alta, baja, desvinculación y eliminación de cuentas. |
 | **Pagos al equipo** | Cierres de pago diarios, semanales, quincenales o mensuales; el contador vuelve a cero al pagar y se emite constancia en PDF. |
 | **Reportes** | Asistencia SUNAFIL (DS 004-2006-TR), PLAME / T-Registro (.TXT), Excel (CSV) y reporte de costos en PDF. |
 

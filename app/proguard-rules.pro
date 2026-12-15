@@ -19,6 +19,7 @@
     public static *** d(...);
     public static *** v(...);
     public static *** i(...);
+    public static *** w(...);
 }
 
 # LiteRT (reconocimiento facial en dispositivo)
