@@ -35,6 +35,7 @@ El colaborador marca su asistencia desde el celular y la app verifica que **es �
 - **Más seguridad:** las reglas de la base de datos validan cada dato, la fecha del servidor y la zona de trabajo; un marcaje ya registrado no se puede modificar. Al cerrar sesión se borran los datos guardados en el teléfono.
 - **Códigos de empresa más difíciles de adivinar:** las empresas nuevas reciben un código `ADM-0000-XXXXX`. Los códigos anteriores siguen funcionando.
 - **Trabajador de confianza:** solo se avisa si marca fuera de zona o no marca su salida; sus horas y su pago no cambian.
+- **Meses anteriores más rápidos:** si el teléfono ya tiene completo un mes cerrado, se usa esa copia en vez de descargarlo de nuevo.
 - **Salida desde el descanso:** el colaborador puede terminar su jornada sin volver a marcar el regreso.
 
 ## Novedades de la versión 1.0.3

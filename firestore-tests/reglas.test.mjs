@@ -2,7 +2,7 @@
 // Uso: ver firestore-tests/README.md
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { setLogLevel, doc, collection, setDoc, updateDoc, deleteDoc, getDoc, getDocs, query, where, writeBatch, serverTimestamp, Timestamp, deleteField } from 'firebase/firestore';
+import { setLogLevel, doc, collection, setDoc, updateDoc, deleteDoc, getDoc, getDocs, getCountFromServer, query, where, writeBatch, serverTimestamp, Timestamp, deleteField } from 'firebase/firestore';
 
 setLogLevel('silent');
 const env = await initializeTestEnvironment({
@@ -109,6 +109,7 @@ app('listas del administrador', async () => {
   await q('usuarios', where('rol', '==', 'COLABORADOR')); await q('marcajes', where('mes', '==', mes)); await q('justificaciones', where('estado', '==', 'PENDIENTE')); await q('alertas', where('fecha', '==', hoy)); await q('descuentos', where('mes', '==', mes)); await q('pagos');
   await getDocs(collection(db, 'empresas/adm/exColaboradores'));
 });
+app('contar los marcajes de un mes cerrado', async () => { for (const [quien, campo] of [['adm', 'adminId'], ['col', 'colaboradorId']]) await getCountFromServer(query(collection(como(quien), 'marcajes'), where(campo, '==', quien), where('mes', '==', '2026-11'))); });
 app('listas del colaborador', async () => { const db = como('col'); for (const c of ['marcajes', 'justificaciones', 'descuentos', 'pagos']) await getDocs(query(collection(db, c), where('colaboradorId', '==', 'col'))); await getDoc(doc(db, 'empresas/adm')); });
 const desvinculo = { adminId: '', codigoVinculo: '', activo: false, configPago: deleteField(), horario: deleteField(), horaIngresoEsperada: deleteField() };
 app('desvincular a un colaborador y luego borrar su historial', async () => {
@@ -132,6 +133,7 @@ app('administrador elimina toda su empresa', async () => {
 ataque('sin iniciar sesión, leer un perfil', () => getDoc(doc(env.unauthenticatedContext().firestore(), 'usuarios/col')));
 ataque('administrador vacía su adminId para ver a los trabajadores sin empresa', async () => { await cambiar('adm', 'usuarios/adm', { adminId: '' }); await getDocs(query(collection(como('adm'), 'usuarios'), where('adminId', '==', ''))); });
 ataque('una empresa lee a los trabajadores de otra', () => getDoc(doc(como('rival'), 'usuarios/col')));
+ataque('una empresa cuenta los marcajes de otra', () => getCountFromServer(query(collection(como('rival'), 'marcajes'), where('adminId', '==', 'adm'), where('mes', '==', '2026-11'))));
 ataque('una empresa lee los marcajes de otra', () => getDocs(query(collection(como('rival'), 'marcajes'), where('adminId', '==', 'adm'))));
 ataque('un colaborador lee a un compañero', () => getDoc(doc(como('inactivo'), 'usuarios/col')));
 ataque('listar los códigos de todas las empresas', () => getDocs(collection(como('col'), 'codigos')));

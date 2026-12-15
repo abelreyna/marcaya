@@ -240,7 +240,6 @@ class AdminViewModel @Inject constructor(
     fun eliminarColaborador(u: Usuario, borrarHistorial: Boolean) =
         ejecutar(if (borrarHistorial) tr("Cuenta e historial de {0} eliminados", u.nombre) else tr("Cuenta de {0} eliminada", u.nombre)) {
             repo.eliminarColaboradorPorAdmin(u, borrarHistorial)
-            mesesCerrados.clear()
         }
 
     fun guardarDatosEmpleador(ruc: String, razonSocial: String) =
@@ -334,13 +333,9 @@ class AdminViewModel @Inject constructor(
             repo.resolverJustificacion(j.id, estado)
         }
 
-    /** Marcajes de meses anteriores ya consultados en esta sesión (ya no cambian): evita releerlos al volver a Reportes. */
-    private val mesesCerrados = java.util.concurrent.ConcurrentHashMap<String, List<Marcaje>>()
-
     private suspend fun marcajesDe(mes: String): List<Marcaje> {
         marcajesMes.value?.let { if (it.mes == mes && it.delServidor) return it.lista }
-        mesesCerrados[mes]?.let { return it }
-        return repo.marcajesEmpresaMes(adminId, mes).also { if (mes < Fechas.mesActual()) mesesCerrados[mes] = it }
+        return repo.marcajesEmpresaMes(adminId, mes)
     }
 
     /** Las del mes pedido: en vivo si es reciente, o consultadas aparte si es un mes antiguo. */

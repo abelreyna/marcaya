@@ -8,14 +8,19 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.async
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.AggregateSource
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.ListenSource
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.SnapshotListenOptions
+import com.google.firebase.firestore.Source
+import com.juanreyna.registrotiempo.domain.calc.MesCerrado
 import com.juanreyna.registrotiempo.domain.calc.VentanaLectura
 import com.juanreyna.registrotiempo.domain.model.Alerta
 import com.juanreyna.registrotiempo.domain.model.ConfigPago
@@ -43,6 +48,8 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
@@ -141,6 +148,52 @@ class FirestoreRepository @Inject constructor() {
             }
             awaitClose { reg.remove() }
         }.conflate().conReintento(clave)
+    }
+
+    // ---------- Caché de meses cerrados (ver MesCerrado) ----------
+    /** La copia del teléfono de esta consulta, o null si no hay nada guardado. */
+    private suspend fun Query.guardados(): QuerySnapshot? = try {
+        get(Source.CACHE).await().takeIf { !it.isEmpty }
+    } catch (e: FirebaseFirestoreException) { null }
+
+    /** Pregunta al servidor cuántos documentos hay, sin descargarlos. Si no responde, la copia no se da por buena. */
+    private suspend fun Query.copiaCompleta(copia: QuerySnapshot): Boolean {
+        val enServidor = try {
+            withTimeoutOrNull(8_000) { count().get(AggregateSource.SERVER).await().count }
+        } catch (e: FirebaseFirestoreException) { null }
+        return MesCerrado.copiaCompleta(copia.size(), enServidor, copia.metadata.hasPendingWrites())
+    }
+
+    /** Escucha solo la copia del teléfono: sin lecturas del servidor, pero refleja al instante lo que se registre aquí. */
+    private fun Query.enTelefono(): Flow<QuerySnapshot> = callbackFlow {
+        val opciones = SnapshotListenOptions.Builder().setSource(ListenSource.CACHE).build()
+        val reg = addSnapshotListener(opciones) { s, e -> if (e != null) close(e) else if (s != null) trySend(s) }
+        awaitClose { reg.remove() }
+    }.conflate()
+
+    /**
+     * Marcajes de un mes. El mes en curso se lee en vivo; uno cerrado sale de la copia del teléfono si el servidor
+     * confirma que está completa y, si no (o sin conexión), se lee como siempre.
+     */
+    private fun Query.mesEnVivo(mes: String): Flow<MarcajesMes> {
+        val vivo = enVivo(MarcajesMes(mes, emptyList(), false), alSincronizar = true) { MarcajesMes(mes, it.aMarcajes(), !it.metadata.isFromCache) }
+        if (!MesCerrado.estaCerrado(mes)) return vivo
+        return flow {
+            val copia = guardados()
+            if (copia != null) {
+                emit(MarcajesMes(mes, copia.aMarcajes(), false))
+                if (copiaCompleta(copia)) {
+                    emitAll(enTelefono().map { MarcajesMes(mes, it.aMarcajes(), true) }.conReintento(Any()))
+                    return@flow
+                }
+            }
+            emitAll(vivo)
+        }.distinctUntilChanged()
+    }
+
+    private suspend fun Query.mesUnaVez(mes: String): List<Marcaje> {
+        if (MesCerrado.estaCerrado(mes)) guardados()?.let { if (copiaCompleta(it)) return it.aMarcajes() }
+        return get().await().aMarcajes()
     }
 
     private fun <T> DocumentReference.enVivo(mapear: (DocumentSnapshot) -> T): Flow<T?> {
@@ -432,7 +485,9 @@ class FirestoreRepository @Inject constructor() {
     }
 
     fun observarMarcajesColaborador(uid: String, campo: String, valor: String): Flow<List<Marcaje>> =
-        marcajes.whereEqualTo("colaboradorId", uid).whereEqualTo(campo, valor).enVivo(emptyList()) { it.aMarcajes() }
+        marcajes.whereEqualTo("colaboradorId", uid).whereEqualTo(campo, valor).let { q ->
+            if (campo == "mes") q.mesEnVivo(valor).map { it.lista }.distinctUntilChanged() else q.enVivo(emptyList()) { it.aMarcajes() }
+        }
 
     private fun QuerySnapshot.aMarcajes() = documents.map { it.aMarcaje() }.sortedBy { it.timestampMillis ?: Long.MAX_VALUE }
 
@@ -441,12 +496,10 @@ class FirestoreRepository @Inject constructor() {
      * consulta: Firestore la lee una sola vez y después solo cobra los marcajes nuevos.
      */
     fun observarMarcajesEmpresaMes(adminId: String, mes: String): Flow<MarcajesMes> =
-        marcajes.whereEqualTo("adminId", adminId).whereEqualTo("mes", mes)
-            .enVivo(MarcajesMes(mes, emptyList(), false), alSincronizar = true) { MarcajesMes(mes, it.aMarcajes(), !it.metadata.isFromCache) }
+        marcajes.whereEqualTo("adminId", adminId).whereEqualTo("mes", mes).mesEnVivo(mes)
 
     suspend fun marcajesEmpresaMes(adminId: String, mes: String): List<Marcaje> =
-        marcajes.whereEqualTo("adminId", adminId).whereEqualTo("mes", mes).get().await()
-            .documents.map { it.aMarcaje() }
+        marcajes.whereEqualTo("adminId", adminId).whereEqualTo("mes", mes).mesUnaVez(mes)
 
     // ---------- Alertas antifraude / geocerca (visibles para el Administrador) ----------
     suspend fun registrarAlerta(usuario: Usuario, tipo: String, detalle: String) {
@@ -503,7 +556,7 @@ class FirestoreRepository @Inject constructor() {
     }
 
     suspend fun marcajesColaboradorMes(uid: String, mes: String): List<Marcaje> =
-        marcajes.whereEqualTo("colaboradorId", uid).whereEqualTo("mes", mes).get().await().documents.map { it.aMarcaje() }
+        marcajes.whereEqualTo("colaboradorId", uid).whereEqualTo("mes", mes).mesUnaVez(mes)
 
     private fun QuerySnapshot.aJustificaciones() = documents.map { it.aJustificacion() }.sortedByDescending { it.creadoMillis ?: 0 }
 
@@ -676,7 +729,7 @@ class FirestoreRepository @Inject constructor() {
     fun observarMarcajesMeses(campo: String, valor: String, meses: List<String>): Flow<List<Marcaje>> =
         if (meses.isEmpty()) flowOf(emptyList())
         else combine(meses.map { mes ->
-            marcajes.whereEqualTo(campo, valor).whereEqualTo("mes", mes).enVivo(emptyList<Marcaje>()) { it.aMarcajes() }
+            marcajes.whereEqualTo(campo, valor).whereEqualTo("mes", mes).mesEnVivo(mes).map { it.lista }.distinctUntilChanged()
         }) { it.toList().flatten().sortedBy { m -> m.timestampMillis ?: Long.MAX_VALUE } }
 
     // ---------- Bajas, desvinculación y eliminación de cuentas ----------
