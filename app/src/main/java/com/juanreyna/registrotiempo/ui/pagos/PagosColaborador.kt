@@ -86,6 +86,12 @@ fun TarjetaPorCobrar(pc: PorCobrar?, mon: String, premium: Boolean, alVerPremium
             tr("Desde el {0} · {1} {2} · {3}", Fechas.diaCorto(l.desde), l.diasTrabajados, if (l.diasTrabajados == 1) tr("día") else tr("días"), Fechas.duracion(l.minutos)),
             color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium
         )
+        l.trasUltimoPago?.let { d ->
+            Text(
+                tr("Incluye {0} del {1}, trabajadas después de tu último pago", Fechas.duracion(d.minutosEfectivos), Fechas.diaCorto(d.fecha)),
+                color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall
+            )
+        }
         if (l.totalDescuentos > 0) Text(
             tr("{0} ganado − {1} de descuentos", dinero(mon, l.bruto), dinero(mon, l.totalDescuentos)),
             color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall

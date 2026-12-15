@@ -57,7 +57,12 @@ enum class TipoIncidencia(val etiqueta: String) {
     SALIDA_ANTICIPADA(tr("Salida anticipada")),
     SALIDA_TARDIA(tr("Salida después del horario")),
     SIN_SALIDA(tr("No marcó salida")),
-    FUERA_GEOCERCA(tr("Marcaje fuera de la zona"))
+    FUERA_GEOCERCA(tr("Marcaje fuera de la zona"));
+
+    companion object {
+        /** Lo único que se avisa de los trabajadores de confianza. */
+        val DE_CONFIANZA = setOf(FUERA_GEOCERCA, SIN_SALIDA)
+    }
 }
 
 /** Estado de una incidencia según su justificación. */
@@ -119,7 +124,12 @@ data class ConfigPago(
     val apellidoPaterno: String = "",
     val apellidoMaterno: String = "",
     val nombres: String = "",
-    val centroCosto: String = ""
+    val centroCosto: String = "",
+    /**
+     * Trabajador de confianza: solo se avisa si marca fuera de la zona o no marca su salida. No cambia horas ni pagos.
+     * Va dentro de configPago porque las reglas de Firestore solo dejan que lo cambie el administrador.
+     */
+    val trabajadorConfianza: Boolean = false
 ) {
     /** Valor de una hora ordinaria: tarifa (Simple o Avanzado por hora) o sueldo mensual ÷ 240 h. */
     val valorHora: Double get() = if (modo == ModoPago.SIMPLE || pagoPorHora) tarifaPorHora else sueldoBase / 240.0
@@ -193,7 +203,10 @@ data class Usuario(
     val foto: String = "",
     /** Fecha de registro: las faltas se cuentan desde ese día. */
     val creadoMillis: Long? = null
-)
+) {
+    /** false si esa incidencia no se avisa: de los trabajadores de confianza solo importan [TipoIncidencia.DE_CONFIANZA]. */
+    fun controla(tipo: TipoIncidencia): Boolean = !configPago.trabajadorConfianza || tipo in TipoIncidencia.DE_CONFIANZA
+}
 
 data class Geocerca(
     val nombre: String = tr("Oficina Central"),
@@ -269,7 +282,8 @@ data class Alerta(
     val colaboradorNombre: String,
     val tipo: String,
     val detalle: String,
-    val creadoMillis: Long?
+    val creadoMillis: Long?,
+    val colaboradorId: String = ""
 )
 
 data class Justificacion(

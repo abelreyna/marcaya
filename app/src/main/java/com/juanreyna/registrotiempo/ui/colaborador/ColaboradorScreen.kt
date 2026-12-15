@@ -169,6 +169,7 @@ fun ColaboradorScreen(
     LaunchedEffect(sinEmpresa) { if (sinEmpresa) alQuedarSinEmpresa() }
     val perfilEliminado by vm.perfilEliminado.collectAsStateWithLifecycle()
     LaunchedEffect(perfilEliminado) { if (perfilEliminado) alQuedarSinEmpresa() }
+    val avisoLectura by vm.avisoLectura.collectAsStateWithLifecycle()
     val mensaje by vm.mensaje.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var pestana by rememberSaveable { mutableIntStateOf(0) }
@@ -246,6 +247,7 @@ fun ColaboradorScreen(
             }
         ) {
             infoVip.mensaje?.let { BannerVip(it, alVerVip, if (infoVip.cerrable) alCerrarBanner else null) }
+            com.juanreyna.registrotiempo.ui.components.BannerLectura(avisoLectura)
             if (ui.usuario == null || ui.empresa == null) { Cargando(); return@MarcoPantalla }
             when (pestana) {
                 0 -> PestanaMarcaje(vm, ui, infoVip.bloqueado, premium, alVerVip, alJustificar = { pestana = 2 }) { verificando = it }
@@ -286,6 +288,17 @@ private fun PestanaMarcaje(vm: ColaboradorViewModel, ui: UiColaborador, bloquead
     val mon = empresa.moneda.simbolo
     // Día no laborable (p. ej. domingo sin habilitar): no se puede iniciar jornada; una jornada abierta sí puede cerrarse
     val diaLaborable = ui.usuario.horario.trabajaEl(Fechas.diaSemanaIso(Fechas.hoy()))
+    // Salir desde el descanso termina el día y no se puede deshacer: se confirma antes
+    var confirmarSalida by remember { mutableStateOf(false) }
+    if (confirmarSalida) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmarSalida = false },
+        title = { Text(tr("¿Terminar tu día?"), fontWeight = FontWeight.Bold, color = AzulMarino) },
+        text = { Text(tr("Se registrará tu salida y hoy ya no podrás marcar tu regreso. Cobras {0} trabajadas.", Fechas.duracion(resumenHoy.minutosEfectivos))) },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { confirmarSalida = false; pedir(TipoMarcaje.SALIDA) }) { Text(tr("Terminar mi día"), color = Rojo) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmarSalida = false }) { Text(tr("Cancelar")) } }
+    )
     val activo = { t: TipoMarcaje -> !procesando && !bloqueado && t in permitidos && (t != TipoMarcaje.INGRESO || diaLaborable) }
     val valorHora = cfg.valorHora
     val descuentosHoy = ui.descuentos.filter { it.fecha == Fechas.hoy() }
@@ -348,8 +361,12 @@ private fun PestanaMarcaje(vm: ColaboradorViewModel, ui: UiColaborador, bloquead
             )
         }
         BotonPillContorno(
-            tr("Salida"), { pedir(TipoMarcaje.SALIDA) }, Modifier.fillMaxWidth(), color = Rojo, enabled = activo(TipoMarcaje.SALIDA),
+            tr("Salida"), { if (resumenHoy.enDescanso) confirmarSalida = true else pedir(TipoMarcaje.SALIDA) }, Modifier.fillMaxWidth(), color = Rojo, enabled = activo(TipoMarcaje.SALIDA),
             icono = Icons.AutoMirrored.Filled.Logout, extra = tr("%d:%02d hrs").format(resumenHoy.minutosEfectivos / 60, resumenHoy.minutosEfectivos % 60)
+        )
+        if (resumenHoy.enDescanso) Text(
+            tr("¿Ya no regresas hoy? Toca «Salida» para terminar tu día: cobras lo trabajado hasta tu descanso."),
+            color = TextoSecundario, style = MaterialTheme.typography.bodySmall
         )
         if (bloqueado) Text(tr("Marcajes bloqueados hasta activar el plan Premium. Tu historial sigue disponible."), color = Rojo, style = MaterialTheme.typography.bodySmall)
 
@@ -495,6 +512,7 @@ private fun PestanaHistorial(vm: ColaboradorViewModel, ui: UiColaborador, premiu
                                 d.minutosEfectivos < 300 && !d.tardanza && d.minutosExtra == 0L && d.minutosExcesoDescanso == 0L -> ChipSimple(tr("Medio día"), TextoSecundario)
                                 d.validacionFacial && !d.tardanza && d.minutosExtra == 0L && d.minutosExcesoDescanso == 0L -> ChipSimple(tr("✓ Validado"), VerdeEsmeralda)
                             }
+                            if (d.salidaAutomatica) ChipSimple(tr("Salida automática"), TextoSecundario)
                             if (d.tardanza) ChipSimple(tr("Tardanza {0} min", d.minutosTarde), Ambar)
                             if (d.minutosExcesoDescanso > 0) ChipSimple(tr("Exceso desc. {0} min", d.minutosExcesoDescanso), Rojo)
                             if (d.minutosExtra > 0) ChipSimple(tr("Extra {0}", Fechas.duracion(d.minutosExtra)), Teal)

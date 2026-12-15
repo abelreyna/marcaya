@@ -20,15 +20,14 @@ import com.juanreyna.registrotiempo.util.Fechas
  */
 object DetectorIncidencias {
 
-    /** Minutos después de la salida programada sin marcar salida para considerarla olvidada. */
-    private const val GRACIA_SIN_SALIDA = 120
-
     fun detectar(
         u: Usuario,
         marcajesMes: List<Marcaje>,
         justificaciones: List<Justificacion>,
         mes: String,
-        ahoraMillis: Long
+        ahoraMillis: Long,
+        /** true: también lo que no se avisa de los trabajadores de confianza (para calcular la planilla). */
+        todas: Boolean = false
     ): List<Incidencia> {
         if (!u.activo) return emptyList()
         val hoy = Fechas.fechaDe(ahoraMillis)
@@ -59,7 +58,7 @@ object DetectorIncidencias {
             }
             val d = ResumenMensual.diaDe(fecha, delDia, ahoraMillis, h)
             // Cada marcaje frente al horario (tolerancia incluida): ingreso, salida y regreso del descanso, y salida
-            val orden = delDia.filter { it.timestampMillis != null }.sortedBy { it.timestampMillis }
+            val orden = JornadaCalculator.completar(delDia, fecha, h, ahoraMillis)
             val ingreso = orden.firstOrNull { it.tipo == TipoMarcaje.INGRESO }
             val inicioDesc = orden.firstOrNull { it.tipo == TipoMarcaje.INICIO_DESCANSO }
             val finDesc = inicioDesc?.let { i -> orden.firstOrNull { it.tipo == TipoMarcaje.FIN_DESCANSO && it.timestampMillis!! > i.timestampMillis!! } }
@@ -73,13 +72,13 @@ object DetectorIncidencias {
             ).forEach { crudas += Triple(fecha, it.tipo, it.minutos to it.detalle) }
             if (d.fueraRango)
                 crudas += Triple(fecha, TipoIncidencia.FUERA_GEOCERCA, 0L to tr("Marcaje registrado fuera de la zona de trabajo"))
-            val sinSalida = d.salida == null && d.ingreso != null &&
-                (!esHoy || (!cruza && minutoAhora > salidaProg + GRACIA_SIN_SALIDA))
+            // Al de confianza no se le avisa la salida anticipada: si su día se cerró solo, se avisa que no marcó salida
+            val sinSalida = (d.salida == null || (d.salidaAutomatica && u.configPago.trabajadorConfianza && !todas)) && d.ingreso != null && JornadaCalculator.jornadaVencida(fecha, h, ahoraMillis)
             if (sinSalida)
                 crudas += Triple(fecha, TipoIncidencia.SIN_SALIDA, 0L to tr("No marcó salida (salida programada {0})", h.salida))
         }
 
-        return crudas.map { (fecha, tipo, datos) ->
+        return crudas.filter { todas || u.controla(it.second) }.map { (fecha, tipo, datos) ->
             val j = justificacionDe(justificaciones, u.uid, fecha, tipo)
             val estado = when (j?.estado) {
                 null -> EstadoIncidencia.POR_JUSTIFICAR

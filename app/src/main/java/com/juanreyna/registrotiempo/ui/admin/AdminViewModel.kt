@@ -43,7 +43,15 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import com.juanreyna.registrotiempo.data.repository.AvisoLectura
+import com.juanreyna.registrotiempo.data.repository.MarcajesMes
+import com.juanreyna.registrotiempo.domain.calc.VentanaLectura
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -71,6 +79,7 @@ data class UiAdmin(
     val pendientes get() = justificaciones.count { it.estado == EstadoJustificacion.PENDIENTE }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AdminViewModel @Inject constructor(
     savedState: SavedStateHandle,
@@ -89,46 +98,51 @@ class AdminViewModel @Inject constructor(
 
     private val reloj = flow { while (true) { emit(System.currentTimeMillis()); delay(30_000) } }
 
+    /** Aviso cuando los datos no se pueden actualizar (cuota agotada, sin conexión…). */
+    val avisoLectura: StateFlow<AvisoLectura> = repo.avisoLectura.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AvisoLectura.NINGUNO)
+
+    /** Mes en curso (cambia solo a medianoche del último día). */
+    private val mesVivo = reloj.map { Fechas.mesActual() }.distinctUntilChanged()
+
+    /** Marcajes del mes en curso de toda la empresa, en vivo: de aquí salen el panel de hoy, las incidencias y el reporte del mes. */
+    private val marcajesMes: StateFlow<MarcajesMes?> = mesVivo.flatMapLatest { repo.observarMarcajesEmpresaMes(adminId, it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     val ui: StateFlow<UiAdmin> = combine(
         repo.observarEmpresa(adminId),
         repo.observarColaboradores(adminId),
-        repo.observarMarcajesEmpresa(adminId, "fecha", Fechas.hoy()),
+        marcajesMes.filterNotNull(),
         repo.observarAlertasHoy(adminId),
-        repo.observarJustificaciones("adminId", adminId)
-    ) { e, cols, hoy, alertas, justif ->
-        Triple(UiAdmin(e, cols, emptyList(), alertas, justif, hoy), hoy, cols)
-    }.combine(reloj) { (base, hoy, cols), ahora ->
+        mesVivo.flatMapLatest { repo.observarJustificacionesEmpresa(adminId, VentanaLectura.justificacionesDesde(it)) }
+    ) { e, cols, mes, alertas, justif ->
+        // Una versión anterior de la app puede enviar alertas que ya no aplican a los de confianza
+        val porUid = cols.associateBy { it.uid }
+        val visibles = alertas.filter { a ->
+            val tipo = TipoIncidencia.entries.firstOrNull { it.name == a.tipo }
+            tipo == null || porUid[a.colaboradorId]?.controla(tipo) != false
+        }
+        Triple(UiAdmin(e, cols, emptyList(), visibles, justif), mes.lista, cols)
+    }.combine(reloj) { (base, delMes, cols), ahora ->
+        val fechaHoy = Fechas.hoy()
+        val hoy = delMes.filter { it.fecha == fechaHoy }
         val porColab = hoy.groupBy { it.colaboradorId }
-        base.copy(filas = cols.map { u ->
+        base.copy(marcajesHoy = hoy, filas = cols.map { u ->
             val ms = porColab[u.uid].orEmpty()
             val dia = ResumenMensual.diaDe(Fechas.hoy(), ms, ahora, u.horario)
             val horas = dia.minutosEfectivos / 60.0
             val costoHoy = PlanillaPeruCalculator.costoDiario(u.configPago, dia.horas, ParametrosLegales.delMes(Fechas.mesActual()))
             val r = JornadaCalculator.resumir(ms, ahora)
-            FilaMonitoreo(u, JornadaCalculator.estado(ms, u.horario.deFecha(Fechas.hoy())), ms.lastOrNull(), horas, costoHoy, r.minutosSSHH, r.inicioSSHHMillis)
+            val estado = JornadaCalculator.estado(JornadaCalculator.completar(ms, fechaHoy, u.horario.deFecha(fechaHoy), ahora), u.horario.deFecha(fechaHoy))
+            FilaMonitoreo(u, estado, ms.lastOrNull(), horas, costoHoy, r.minutosSSHH, r.inicioSSHHMillis)
         })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiAdmin())
 
-    /** Marcajes del mes en curso de toda la empresa (para detectar faltas, tardanzas, etc.). */
-    private val marcajesMesActual = MutableStateFlow<List<Marcaje>?>(null)
-
     /** Incidencias del mes de todo el equipo, con el estado de su justificación. */
-    val incidencias: StateFlow<List<Incidencia>?> = combine(marcajesMesActual, ui) { ms, u ->
+    val incidencias: StateFlow<List<Incidencia>?> = combine(marcajesMes, ui) { ms, u ->
         if (ms == null || u.empresa == null) null
-        else {
-            // Los marcajes de hoy llegan en vivo; los del resto del mes se cargan al abrir
-            val hoy = Fechas.hoy()
-            val todos = ms.filter { it.fecha != hoy } + u.marcajesHoy
-            u.colaboradores.flatMap { c -> DetectorIncidencias.detectar(c, todos, u.justificaciones, Fechas.mesActual(), System.currentTimeMillis()) }
-                .sortedWith(compareByDescending<Incidencia> { it.fecha }.thenBy { it.colaboradorNombre })
-        }
+        else u.colaboradores.flatMap { c -> DetectorIncidencias.detectar(c, ms.lista, u.justificaciones, ms.mes, System.currentTimeMillis()) }
+            .sortedWith(compareByDescending<Incidencia> { it.fecha }.thenBy { it.colaboradorNombre })
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
-    fun cargarIncidencias() = viewModelScope.launch {
-        runCatching { repo.marcajesEmpresaMes(adminId, Fechas.mesActual()) }
-            .onSuccess { marcajesMesActual.value = it }
-            .onFailure { mensaje.value = tr("No se pudieron cargar las incidencias: {0}", it.message); marcajesMesActual.value = emptyList() }
-    }
 
     init {
         // Renueva la vigencia Premium si la suscripción de Google Play sigue activa
@@ -162,11 +176,11 @@ class AdminViewModel @Inject constructor(
                 aviso?.let { AvisosIncidencias.notificarNuevos(context, clave, listOf(it)) }
             }
         }
-        cargarIncidencias()
         // Notificación del sistema por cada alerta, incidencia o justificación nueva del equipo
         viewModelScope.launch {
-            combine(ui, incidencias) { u, inc -> u to inc.orEmpty() }.collect { (u, inc) ->
-                if (u.empresa == null) return@collect
+            combine(ui, incidencias, marcajesMes) { u, inc, ms -> Triple(u, inc.orEmpty(), ms?.delServidor == true) }.collect { (u, inc, alDia) ->
+                // Con datos guardados de días anteriores se verían faltas que no existen: se espera al servidor
+                if (u.empresa == null || !alDia) return@collect
                 val avisos = buildList {
                     u.alertas.forEach { add(AvisosIncidencias.Aviso("alerta|${it.id}", tituloAlerta(it.tipo), "${it.colaboradorNombre}: ${it.detalle}")) }
                     inc.filter { it.estado == EstadoIncidencia.POR_JUSTIFICAR && it.tipo in AVISAR }
@@ -191,8 +205,8 @@ class AdminViewModel @Inject constructor(
         prefsNotif.edit().putStringSet("leidas_${adminId}", nuevas).apply()
     }
 
-    /** Descuentos aplicados por el empleador (todos los meses, del más reciente al más antiguo). */
-    val descuentos: StateFlow<List<Descuento>> = repo.observarDescuentos("adminId", adminId)
+    /** Descuentos aplicados por el empleador en el mes en curso, del más reciente al más antiguo. */
+    val descuentos: StateFlow<List<Descuento>> = mesVivo.flatMapLatest { repo.observarDescuentosEmpresa(adminId, listOf(it)) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Aplica un descuento a un colaborador en la fecha indicada; el colaborador lo verá como notificación. */
@@ -226,6 +240,7 @@ class AdminViewModel @Inject constructor(
     fun eliminarColaborador(u: Usuario, borrarHistorial: Boolean) =
         ejecutar(if (borrarHistorial) tr("Cuenta e historial de {0} eliminados", u.nombre) else tr("Cuenta de {0} eliminada", u.nombre)) {
             repo.eliminarColaboradorPorAdmin(u, borrarHistorial)
+            mesesCerrados.clear()
         }
 
     fun guardarDatosEmpleador(ruc: String, razonSocial: String) =
@@ -302,7 +317,6 @@ class AdminViewModel @Inject constructor(
             salida <= ultimo -> mensaje.value = tr("La salida debe ser después del último marcaje de ese día ({0})", Fechas.hhmm(ultimo))
             else -> ejecutar(tr("Salida de {0} del {1} registrada a las {2}", u.nombre, i.fecha, hhmm)) {
                 repo.registrarSalidaPorAdmin(adminId, u, i.fecha, salida)
-                cargarIncidencias()
             }
         }
     }
@@ -320,16 +334,30 @@ class AdminViewModel @Inject constructor(
             repo.resolverJustificacion(j.id, estado)
         }
 
+    /** Marcajes de meses anteriores ya consultados en esta sesión (ya no cambian): evita releerlos al volver a Reportes. */
+    private val mesesCerrados = java.util.concurrent.ConcurrentHashMap<String, List<Marcaje>>()
+
+    private suspend fun marcajesDe(mes: String): List<Marcaje> {
+        marcajesMes.value?.let { if (it.mes == mes && it.delServidor) return it.lista }
+        mesesCerrados[mes]?.let { return it }
+        return repo.marcajesEmpresaMes(adminId, mes).also { if (mes < Fechas.mesActual()) mesesCerrados[mes] = it }
+    }
+
+    /** Las del mes pedido: en vivo si es reciente, o consultadas aparte si es un mes antiguo. */
+    private suspend fun justificacionesDe(mes: String): List<Justificacion> =
+        if ("${mes}-01" >= VentanaLectura.justificacionesDesde()) ui.value.justificaciones
+        else repo.justificacionesEmpresaMes(adminId, mes)
+
     fun cargarMes(mes: String = mesReporte.value) = viewModelScope.launch {
         mesReporte.value = mes
         resumenMes.value = null
-        runCatching { repo.marcajesEmpresaMes(adminId, mes) to repo.descuentosEmpresaMes(adminId, mes) }
-            .onSuccess { (ms, desc) ->
+        runCatching { Triple(marcajesDe(mes), repo.descuentosEmpresaMes(adminId, mes), justificacionesDe(mes)) }
+            .onSuccess { (ms, desc, justif) ->
                 // Activos + ex colaboradores que tienen marcajes en el mes (desvinculados o con cuenta eliminada)
                 val activos = ui.value.colaboradores
                 val conMarcajes = ms.map { it.colaboradorId }.toSet() + desc.map { it.colaboradorId }
                 val ex = exColaboradores.value.filter { x -> x.uid in conMarcajes && activos.none { it.uid == x.uid } }
-                resumenMes.value = ResumenMensual.construir(activos + ex, ms, System.currentTimeMillis(), mes, ui.value.justificaciones, descuentos = desc)
+                resumenMes.value = ResumenMensual.construir(activos + ex, ms, System.currentTimeMillis(), mes, justif, descuentos = desc)
             }
             .onFailure { mensaje.value = tr("No se pudo cargar el mes: {0}", it.message); resumenMes.value = emptyList() }
     }
@@ -416,7 +444,7 @@ fun sinIngresoHoy(u: UiAdmin, ahora: Long = System.currentTimeMillis()): List<Us
     val dia = Fechas.diaSemanaIso(Fechas.hoy())
     return u.filas.filter { f ->
         val h = f.usuario.horario.deFecha(Fechas.hoy())
-        f.usuario.activo && f.estado == EstadoColaborador.SIN_MARCAR && h.trabajaEl(dia) &&
+        f.usuario.activo && f.usuario.controla(TipoIncidencia.TARDANZA) && f.estado == EstadoColaborador.SIN_MARCAR && h.trabajaEl(dia) &&
             minuto > Horario.minutos(h.entrada) + h.toleranciaMin
     }.map { it.usuario }
 }

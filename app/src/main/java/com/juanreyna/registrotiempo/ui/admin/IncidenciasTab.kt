@@ -26,7 +26,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,6 +60,7 @@ import com.juanreyna.registrotiempo.ui.theme.Teal
 import com.juanreyna.registrotiempo.ui.theme.TealClaro
 import com.juanreyna.registrotiempo.ui.theme.TextoSecundario
 import com.juanreyna.registrotiempo.ui.theme.VerdeEsmeralda
+import com.juanreyna.registrotiempo.domain.calc.VentanaLectura
 import com.juanreyna.registrotiempo.util.Fechas
 
 private enum class Filtro(val etiqueta: String) { REVISAR(tr("Por revisar")), SIN_JUSTIFICAR(tr("Sin justificar")), HISTORIAL(tr("Historial")) }
@@ -72,7 +72,6 @@ private enum class Filtro(val etiqueta: String) { REVISAR(tr("Por revisar")), SI
 @Composable
 internal fun PestanaIncidencias(vm: AdminViewModel, ui: UiAdmin) {
     val incidencias by vm.incidencias.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { vm.cargarIncidencias() }
     var filtro by rememberSaveable { mutableStateOf(Filtro.REVISAR) }
     var salidaDe by remember { mutableStateOf<Incidencia?>(null) }
     salidaDe?.let { i ->
@@ -153,6 +152,12 @@ internal fun PestanaIncidencias(vm: AdminViewModel, ui: UiAdmin) {
                 val resueltas = ui.justificaciones.filter { it.estado != EstadoJustificacion.PENDIENTE }
                 if (resueltas.isEmpty()) item { TextoCentrado(tr("Aún no hay justificaciones resueltas.")) }
                 items(resueltas, key = { it.id }) { j -> TarjetaJustificacion(vm, ui, j, lista.orEmpty()) }
+                item {
+                    Text(
+                        tr("Se muestran las justificaciones desde {0}.", Fechas.etiquetaMes(VentanaLectura.justificacionesDesde().take(7))),
+                        style = MaterialTheme.typography.bodySmall, color = TextoSecundario
+                    )
+                }
             }
         }
         item { Spacer(Modifier.height(8.dp)) }

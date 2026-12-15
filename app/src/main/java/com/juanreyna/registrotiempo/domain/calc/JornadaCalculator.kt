@@ -34,6 +34,48 @@ data class IncidenciasDia(
 
 object JornadaCalculator {
 
+    /** Minutos después de la salida programada sin volver de una pausa para dar la jornada por terminada. */
+    const val GRACIA_CIERRE = 120
+
+    private fun cruzaMedianoche(h: Horario) = Horario.minutos(h.salida) <= Horario.minutos(h.entrada)
+
+    private fun salidaProgramada(fecha: String, h: Horario): Long =
+        Fechas.millisDe(if (cruzaMedianoche(h)) Fechas.sumarDias(fecha, 1) else fecha, h.salida)
+
+    /** true cuando ya no se espera ningún marcaje de [fecha]: pasó el día o la salida programada más [GRACIA_CIERRE]. */
+    fun jornadaVencida(fecha: String, h: Horario, ahoraMillis: Long): Boolean =
+        fecha < Fechas.fechaDe(ahoraMillis) ||
+            (!cruzaMedianoche(h) && ahoraMillis > salidaProgramada(fecha, h) + GRACIA_CIERRE * 60_000L)
+
+    /**
+     * Marcajes del día con la hora real en que se dejó de trabajar, para calcular:
+     * - Salió a descanso (o a SS.HH.) y no regresó: al vencer la jornada se le da salida a la hora en que empezó la pausa.
+     * - Marcó Salida estando en descanso: la salida efectiva es el inicio del descanso (después ya no trabajó).
+     * No modifica lo guardado: si el colaborador regresa más tarde, su marcaje real manda.
+     */
+    fun completar(marcajesDelDia: List<Marcaje>, fecha: String, h: Horario, ahoraMillis: Long): List<Marcaje> {
+        val orden = marcajesDelDia.filter { it.timestampMillis != null }.sortedBy { it.timestampMillis }
+        val ultimo = orden.lastOrNull() ?: return orden
+        val previo = orden.getOrNull(orden.size - 2)
+        return when {
+            ultimo.tipo == TipoMarcaje.SALIDA && previo?.tipo == TipoMarcaje.INICIO_DESCANSO ->
+                orden.dropLast(1) + ultimo.copy(timestampMillis = previo.timestampMillis)
+            (ultimo.tipo == TipoMarcaje.INICIO_DESCANSO || ultimo.tipo == TipoMarcaje.INICIO_SSHH) && jornadaVencida(fecha, h, ahoraMillis) ->
+                orden + ultimo.copy(id = "", tipo = TipoMarcaje.SALIDA)
+            else -> orden
+        }
+    }
+
+    /**
+     * Hora hasta la que cuenta una jornada sin salida. En días pasados se detiene en la salida programada
+     * (antes seguía sumando horas sin parar hasta que el empleador registrara la salida).
+     */
+    fun cierreProvisional(orden: List<Marcaje>, fecha: String, h: Horario, ahoraMillis: Long): Long {
+        if (fecha >= Fechas.fechaDe(ahoraMillis)) return ahoraMillis
+        val tope = maxOf(salidaProgramada(fecha, h), orden.lastOrNull()?.timestampMillis ?: 0L)
+        return minOf(ahoraMillis, tope)
+    }
+
     /**
      * Calcula los minutos efectivos: (Salida − Ingreso) − descansos.
      * Si la jornada sigue abierta se usa [ahoraMillis] (hora de referencia) como cierre provisional.
@@ -103,7 +145,8 @@ object JornadaCalculator {
         null -> setOf(TipoMarcaje.INGRESO)
         TipoMarcaje.INGRESO, TipoMarcaje.FIN_DESCANSO, TipoMarcaje.FIN_SSHH ->
             setOf(TipoMarcaje.INICIO_DESCANSO, TipoMarcaje.SALIDA, TipoMarcaje.INICIO_SSHH)
-        TipoMarcaje.INICIO_DESCANSO -> setOf(TipoMarcaje.FIN_DESCANSO)
+        // Desde el descanso puede volver o terminar su día si ya no regresa
+        TipoMarcaje.INICIO_DESCANSO -> setOf(TipoMarcaje.FIN_DESCANSO, TipoMarcaje.SALIDA)
         TipoMarcaje.INICIO_SSHH -> setOf(TipoMarcaje.FIN_SSHH)
         TipoMarcaje.SALIDA -> emptySet()
     }

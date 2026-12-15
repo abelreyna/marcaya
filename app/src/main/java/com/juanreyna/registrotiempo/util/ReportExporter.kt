@@ -221,6 +221,7 @@ object ReportExporter {
                             append(if (d.validacionFacial) "Facial ✓" else "Facial ✗")
                             if (d.tardanza) append(" · Tard.")
                             if (d.fueraRango) append(" · F.R.")
+                            if (d.salidaAutomatica) append(" · Sal. auto.")
                         }
                     ), xs
                 )

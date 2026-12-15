@@ -9,7 +9,14 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.async
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.QuerySnapshot
+import com.juanreyna.registrotiempo.domain.calc.VentanaLectura
 import com.juanreyna.registrotiempo.domain.model.Alerta
 import com.juanreyna.registrotiempo.domain.model.ConfigPago
 import com.juanreyna.registrotiempo.domain.model.Descuento
@@ -28,7 +35,21 @@ import com.juanreyna.registrotiempo.domain.model.Usuario
 import com.juanreyna.registrotiempo.util.Fechas
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,7 +57,11 @@ import kotlin.random.Random
 
 /**
  * Acceso a Cloud Firestore. Colecciones: usuarios, empresas, codigos, marcajes, justificaciones.
- * Todas las consultas usan solo filtros de igualdad para no requerir índices compuestos.
+ * Los índices compuestos están en firestore.indexes.json. Las consultas por rango (justificaciones desde una
+ * fecha, pagos desde una fecha y último pago) los NECESITAN: hay que publicarlos antes que la versión de la app.
+ *
+ * Cada documento leído cuenta para la cuota: los marcajes se piden siempre con la misma consulta por mes, porque
+ * Firestore comparte una sola lectura entre todas las pantallas que observan la misma consulta.
  */
 @Singleton
 class FirestoreRepository @Inject constructor() {
@@ -48,6 +73,85 @@ class FirestoreRepository @Inject constructor() {
     private val justificaciones get() = db.collection("justificaciones")
     private val descuentos get() = db.collection("descuentos")
     private val pagos get() = db.collection("pagos")
+
+    // ---------- Lecturas en vivo ----------
+    /** Lecturas que fallaron y se están reintentando, y lecturas que solo tienen datos guardados en el teléfono. */
+    private val fallidas = MutableStateFlow<Set<Any>>(emptySet())
+    private val desdeCache = MutableStateFlow<Set<Any>>(emptySet())
+
+    /** Aviso para las pantallas: nunca se muestra una lista vacía como si fuera el dato real cuando la lectura falla. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val avisoLectura: Flow<AvisoLectura> = combine(
+        fallidas,
+        // Al abrir siempre se pasa un instante por la caché: solo se avisa si el servidor sigue sin responder
+        desdeCache.map { it.isNotEmpty() }.distinctUntilChanged()
+            .transformLatest { if (it) delay(15_000); emit(it) }.onStart { emit(false) }
+    ) { f, cache ->
+        when {
+            f.isNotEmpty() -> AvisoLectura.FALLO
+            cache -> AvisoLectura.SIN_SERVIDOR
+            else -> AvisoLectura.NINGUNO
+        }
+    }.distinctUntilChanged()
+
+    /** Reintenta una lectura fallida (15 s, 30 s, 1 min… hasta 5 min) sin borrar lo que ya se ve en pantalla. */
+    private fun <T> Flow<T>.conReintento(clave: Any): Flow<T> = retryWhen { e, intento ->
+        if (e !is FirebaseFirestoreException) return@retryWhen false
+        android.util.Log.w("Firestore", "Lectura fallida (${e.code}): ${e.message}")
+        fallidas.update { it + clave }
+        delay((15_000L shl intento.coerceAtMost(5).toInt()).coerceAtMost(300_000L))
+        true
+    }.onCompletion {
+        fallidas.update { it - clave }
+        desdeCache.update { it - clave }
+    }
+
+    /** Para lecturas puntuales dentro de un flujo: reintenta y avisa igual que las lecturas en vivo. */
+    fun <T> reintentar(flujo: Flow<T>): Flow<T> {
+        val clave = Any()
+        return flujo.onEach { fallidas.update { f -> f - clave } }.conReintento(clave)
+    }
+
+    private fun sinPermiso(e: FirebaseFirestoreException) =
+        e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED || e.code == FirebaseFirestoreException.Code.UNAUTHENTICATED
+
+    /**
+     * Consulta en vivo. Si falla conserva lo último mostrado y reintenta; sin permiso (cerró sesión o fue
+     * desvinculado) entrega [vacio]. Con [alSincronizar] también emite cuando pasa de la caché al servidor.
+     */
+    private fun <T> Query.enVivo(vacio: T, alSincronizar: Boolean = false, mapear: (QuerySnapshot) -> T): Flow<T> {
+        val clave = Any()
+        return callbackFlow {
+            var cacheAntes: Boolean? = null
+            val reg = addSnapshotListener(MetadataChanges.INCLUDE) { s, e ->
+                if (e != null) {
+                    if (sinPermiso(e)) trySend(vacio) else close(e)
+                } else if (s != null) {
+                    val cache = s.metadata.isFromCache
+                    if (cache) desdeCache.update { it + clave }
+                    else { desdeCache.update { it - clave }; fallidas.update { it - clave } }
+                    if (cacheAntes == null || s.documentChanges.isNotEmpty() || (alSincronizar && cacheAntes != cache)) trySend(mapear(s))
+                    cacheAntes = cache
+                }
+            }
+            awaitClose { reg.remove() }
+        }.conflate().conReintento(clave)
+    }
+
+    private fun <T> DocumentReference.enVivo(mapear: (DocumentSnapshot) -> T): Flow<T?> {
+        val clave = Any()
+        return callbackFlow {
+            val reg = addSnapshotListener { s, e ->
+                if (e != null) {
+                    if (sinPermiso(e)) trySend(null) else close(e)
+                } else {
+                    fallidas.update { it - clave }
+                    trySend(s?.takeIf { it.exists() }?.let(mapear))
+                }
+            }
+            awaitClose { reg.remove() }
+        }.conflate().conReintento(clave)
+    }
 
     // ---------- Huella facial (reconocimiento 1:1) ----------
     private val rostros get() = db.collection("rostros")
@@ -89,12 +193,7 @@ class FirestoreRepository @Inject constructor() {
         awaitClose { reg.remove() }
     }
 
-    fun observarUsuario(uid: String): Flow<Usuario?> = callbackFlow {
-        val reg = usuarios.document(uid).addSnapshotListener { s, _ ->
-            trySend(s?.takeIf { it.exists() }?.aUsuario())
-        }
-        awaitClose { reg.remove() }
-    }
+    fun observarUsuario(uid: String): Flow<Usuario?> = usuarios.document(uid).enVivo { it.aUsuario() }
 
     /**
      * Datos básicos que el propio usuario puede editar (nombre y teléfono).
@@ -182,14 +281,9 @@ class FirestoreRepository @Inject constructor() {
         ).await()
     }
 
-    fun observarColaboradores(adminId: String): Flow<List<Usuario>> = callbackFlow {
-        val reg = usuarios.whereEqualTo("adminId", adminId)
-            .whereEqualTo("rol", Rol.COLABORADOR.name)
-            .addSnapshotListener { s, _ ->
-                trySend(s?.documents?.map { it.aUsuario() }?.sortedBy { it.nombre } ?: emptyList())
-            }
-        awaitClose { reg.remove() }
-    }
+    fun observarColaboradores(adminId: String): Flow<List<Usuario>> =
+        usuarios.whereEqualTo("adminId", adminId).whereEqualTo("rol", Rol.COLABORADOR.name)
+            .enVivo(emptyList()) { s -> s.documents.map { it.aUsuario() }.sortedBy { it.nombre } }
 
     /** [tipoDocumento] y [dni] nulos = no se cambia el documento. */
     suspend fun actualizarColaborador(
@@ -216,12 +310,7 @@ class FirestoreRepository @Inject constructor() {
     }
 
     // ---------- Empresa ----------
-    fun observarEmpresa(adminId: String): Flow<Empresa?> = callbackFlow {
-        val reg = empresas.document(adminId).addSnapshotListener { s, _ ->
-            trySend(s?.takeIf { it.exists() }?.aEmpresa())
-        }
-        awaitClose { reg.remove() }
-    }
+    fun observarEmpresa(adminId: String): Flow<Empresa?> = empresas.document(adminId).enVivo { it.aEmpresa() }
 
     suspend fun obtenerEmpresa(adminId: String): Empresa? =
         empresas.document(adminId).get().await().takeIf { it.exists() }?.aEmpresa()
@@ -327,21 +416,18 @@ class FirestoreRepository @Inject constructor() {
         ).await()
     }
 
-    fun observarMarcajesColaborador(uid: String, campo: String, valor: String): Flow<List<Marcaje>> = callbackFlow {
-        val reg = marcajes.whereEqualTo("colaboradorId", uid).whereEqualTo(campo, valor)
-            .addSnapshotListener { s, _ ->
-                trySend(s?.documents?.map { it.aMarcaje() }?.sortedBy { it.timestampMillis ?: Long.MAX_VALUE } ?: emptyList())
-            }
-        awaitClose { reg.remove() }
-    }
+    fun observarMarcajesColaborador(uid: String, campo: String, valor: String): Flow<List<Marcaje>> =
+        marcajes.whereEqualTo("colaboradorId", uid).whereEqualTo(campo, valor).enVivo(emptyList()) { it.aMarcajes() }
 
-    fun observarMarcajesEmpresa(adminId: String, campo: String, valor: String): Flow<List<Marcaje>> = callbackFlow {
-        val reg = marcajes.whereEqualTo("adminId", adminId).whereEqualTo(campo, valor)
-            .addSnapshotListener { s, _ ->
-                trySend(s?.documents?.map { it.aMarcaje() }?.sortedBy { it.timestampMillis ?: Long.MAX_VALUE } ?: emptyList())
-            }
-        awaitClose { reg.remove() }
-    }
+    private fun QuerySnapshot.aMarcajes() = documents.map { it.aMarcaje() }.sortedBy { it.timestampMillis ?: Long.MAX_VALUE }
+
+    /**
+     * Marcajes de toda la empresa en un mes, en vivo. Panel, Incidencias, Reportes y Pagos usan esta misma
+     * consulta: Firestore la lee una sola vez y después solo cobra los marcajes nuevos.
+     */
+    fun observarMarcajesEmpresaMes(adminId: String, mes: String): Flow<MarcajesMes> =
+        marcajes.whereEqualTo("adminId", adminId).whereEqualTo("mes", mes)
+            .enVivo(MarcajesMes(mes, emptyList(), false), alSincronizar = true) { MarcajesMes(mes, it.aMarcajes(), !it.metadata.isFromCache) }
 
     suspend fun marcajesEmpresaMes(adminId: String, mes: String): List<Marcaje> =
         marcajes.whereEqualTo("adminId", adminId).whereEqualTo("mes", mes).get().await()
@@ -362,19 +448,16 @@ class FirestoreRepository @Inject constructor() {
         ).await()
     }
 
-    fun observarAlertasHoy(adminId: String): Flow<List<Alerta>> = callbackFlow {
-        val reg = db.collection("alertas").whereEqualTo("adminId", adminId).whereEqualTo("fecha", Fechas.hoy())
-            .addSnapshotListener { s, _ ->
-                trySend(s?.documents?.map {
-                    Alerta(
-                        it.id, it.getString("colaboradorNombre").orEmpty(), it.getString("tipo").orEmpty(),
-                        it.getString("detalle").orEmpty(),
-                        it.getTimestamp("creado", com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time
-                    )
-                }?.sortedByDescending { it.creadoMillis ?: 0 } ?: emptyList())
-            }
-        awaitClose { reg.remove() }
-    }
+    fun observarAlertasHoy(adminId: String): Flow<List<Alerta>> =
+        db.collection("alertas").whereEqualTo("adminId", adminId).whereEqualTo("fecha", Fechas.hoy()).enVivo(emptyList()) { s ->
+            s.documents.map {
+                Alerta(
+                    it.id, it.getString("colaboradorNombre").orEmpty(), it.getString("tipo").orEmpty(),
+                    it.getString("detalle").orEmpty(),
+                    it.getTimestamp("creado", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time, it.getString("colaboradorId").orEmpty()
+                )
+            }.sortedByDescending { it.creadoMillis ?: 0 }
+        }
 
     // ---------- Justificaciones ----------
     suspend fun enviarJustificacion(usuario: Usuario, motivo: MotivoJustificacion, detalle: String, fecha: String, incidencia: TipoIncidencia?) {
@@ -407,13 +490,24 @@ class FirestoreRepository @Inject constructor() {
     suspend fun marcajesColaboradorMes(uid: String, mes: String): List<Marcaje> =
         marcajes.whereEqualTo("colaboradorId", uid).whereEqualTo("mes", mes).get().await().documents.map { it.aMarcaje() }
 
-    fun observarJustificaciones(campo: String, valor: String): Flow<List<Justificacion>> = callbackFlow {
-        val reg = justificaciones.whereEqualTo(campo, valor)
-            .addSnapshotListener { s, _ ->
-                trySend(s?.documents?.map { it.aJustificacion() }?.sortedByDescending { it.creadoMillis ?: 0 } ?: emptyList())
-            }
-        awaitClose { reg.remove() }
-    }
+    private fun QuerySnapshot.aJustificaciones() = documents.map { it.aJustificacion() }.sortedByDescending { it.creadoMillis ?: 0 }
+
+    fun observarJustificacionesColaborador(uid: String): Flow<List<Justificacion>> =
+        justificaciones.whereEqualTo("colaboradorId", uid).enVivo(emptyList()) { it.aJustificaciones() }
+
+    /** Las pendientes de revisar (de cualquier fecha) y todas las que son de [desde] en adelante. */
+    fun observarJustificacionesEmpresa(adminId: String, desde: String): Flow<List<Justificacion>> = combine(
+        justificaciones.whereEqualTo("adminId", adminId).whereEqualTo("estado", EstadoJustificacion.PENDIENTE.name)
+            .enVivo(emptyList()) { it.aJustificaciones() },
+        justificaciones.whereEqualTo("adminId", adminId).whereGreaterThanOrEqualTo("fecha", desde)
+            .enVivo(emptyList()) { it.aJustificaciones() }
+    ) { pendientes, recientes -> VentanaLectura.unir(pendientes, recientes) }
+
+    /** Justificaciones de un mes cerrado: el reporte no debe descontar faltas ya justificadas. */
+    suspend fun justificacionesEmpresaMes(adminId: String, mes: String): List<Justificacion> =
+        justificaciones.whereEqualTo("adminId", adminId)
+            .whereGreaterThanOrEqualTo("fecha", "${mes}-01").whereLessThanOrEqualTo("fecha", "${mes}-31")
+            .get().await().aJustificaciones()
 
     suspend fun resolverJustificacion(id: String, estado: EstadoJustificacion) {
         justificaciones.document(id).update(
@@ -444,17 +538,21 @@ class FirestoreRepository @Inject constructor() {
         ).await()
     }
 
-    /** Descuentos de una empresa ("adminId") o de un colaborador ("colaboradorId"), del más reciente al más antiguo. */
-    fun observarDescuentos(campo: String, valor: String): Flow<List<Descuento>> = callbackFlow {
-        val reg = descuentos.whereEqualTo(campo, valor).addSnapshotListener { s, _ ->
-            trySend(
-                s?.documents?.map { it.aDescuento() }
-                    ?.sortedWith(compareByDescending<Descuento> { it.fecha }.thenByDescending { it.creadoMillis ?: Long.MAX_VALUE })
-                    ?: emptyList()
-            )
-        }
-        awaitClose { reg.remove() }
-    }
+    private fun List<Descuento>.ordenados() =
+        sortedWith(compareByDescending<Descuento> { it.fecha }.thenByDescending { it.creadoMillis ?: Long.MAX_VALUE })
+
+    private fun QuerySnapshot.aDescuentos() = documents.map { it.aDescuento() }.ordenados()
+
+    /** Todos los descuentos de un colaborador, del más reciente al más antiguo. */
+    fun observarDescuentosColaborador(uid: String): Flow<List<Descuento>> =
+        descuentos.whereEqualTo("colaboradorId", uid).enVivo(emptyList()) { it.aDescuentos() }
+
+    /** Descuentos de toda la empresa en los [meses] indicados, del más reciente al más antiguo. */
+    fun observarDescuentosEmpresa(adminId: String, meses: List<String>): Flow<List<Descuento>> =
+        if (meses.isEmpty()) flowOf(emptyList())
+        else combine(meses.map { mes ->
+            descuentos.whereEqualTo("adminId", adminId).whereEqualTo("mes", mes).enVivo(emptyList<Descuento>()) { it.aDescuentos() }
+        }) { it.toList().flatten().ordenados() }
 
     suspend fun descuentosEmpresaMes(adminId: String, mes: String): List<Descuento> =
         descuentos.whereEqualTo("adminId", adminId).whereEqualTo("mes", mes).get().await().documents.map { it.aDescuento() }
@@ -519,17 +617,24 @@ class FirestoreRepository @Inject constructor() {
         ).await()
     }
 
-    /** Pagos de una empresa ("adminId") o de un colaborador ("colaboradorId"), del más reciente al más antiguo. */
-    fun observarPagos(campo: String, valor: String): Flow<List<com.juanreyna.registrotiempo.domain.model.Pago>> = callbackFlow {
-        val reg = pagos.whereEqualTo(campo, valor).addSnapshotListener { s, _ ->
-            trySend(
-                s?.documents?.map { it.aPago() }
-                    ?.sortedWith(compareByDescending<com.juanreyna.registrotiempo.domain.model.Pago> { it.hasta }.thenByDescending { it.creadoMillis ?: Long.MAX_VALUE })
-                    ?: emptyList()
-            )
-        }
-        awaitClose { reg.remove() }
-    }
+    private fun QuerySnapshot.aPagos() = documents.map { it.aPago() }
+        .sortedWith(compareByDescending<com.juanreyna.registrotiempo.domain.model.Pago> { it.hasta }.thenByDescending { it.creadoMillis ?: Long.MAX_VALUE })
+
+    /** Todos los pagos que recibió un colaborador, del más reciente al más antiguo. */
+    fun observarPagosColaborador(uid: String): Flow<List<com.juanreyna.registrotiempo.domain.model.Pago>> =
+        pagos.whereEqualTo("colaboradorId", uid).enVivo(emptyList()) { it.aPagos() }
+
+    /** Pagos de la empresa cuyo periodo termina en [desde] o después (null = todo el historial). */
+    fun observarPagosEmpresa(adminId: String, desde: String?): Flow<List<com.juanreyna.registrotiempo.domain.model.Pago>> =
+        pagos.whereEqualTo("adminId", adminId)
+            .let { if (desde == null) it else it.whereGreaterThanOrEqualTo("hasta", desde) }
+            .enVivo(emptyList()) { it.aPagos() }
+
+    /** Último pago de un colaborador sin importar la fecha, y si la respuesta vino del servidor. */
+    suspend fun ultimoPago(adminId: String, uid: String): Pair<com.juanreyna.registrotiempo.domain.model.Pago?, Boolean> =
+        pagos.whereEqualTo("adminId", adminId).whereEqualTo("colaboradorId", uid)
+            .orderBy("hasta", Query.Direction.DESCENDING).limit(1).get().await()
+            .let { it.documents.firstOrNull()?.aPago() to !it.metadata.isFromCache }
 
     /** El colaborador confirma que recibió el pago, o lo observa explicando el problema. */
     suspend fun responderPago(id: String, recibido: Boolean, observacion: String = "") {
@@ -551,15 +656,13 @@ class FirestoreRepository @Inject constructor() {
 
     /**
      * Marcajes en vivo de varios meses de una empresa ("adminId") o de un colaborador ("colaboradorId").
-     * Solo filtros de igualdad: Firestore los resuelve sin índices compuestos.
+     * Una consulta por mes, idéntica a la de las demás pantallas, para no leer dos veces el mismo mes.
      */
-    fun observarMarcajesMeses(campo: String, valor: String, meses: List<String>): Flow<List<Marcaje>> = callbackFlow {
-        if (meses.isEmpty()) { trySend(emptyList()); awaitClose { }; return@callbackFlow }
-        val reg = marcajes.whereEqualTo(campo, valor).whereIn("mes", meses.take(10)).addSnapshotListener { s, _ ->
-            trySend(s?.documents?.map { it.aMarcaje() }?.sortedBy { it.timestampMillis ?: Long.MAX_VALUE } ?: emptyList())
-        }
-        awaitClose { reg.remove() }
-    }
+    fun observarMarcajesMeses(campo: String, valor: String, meses: List<String>): Flow<List<Marcaje>> =
+        if (meses.isEmpty()) flowOf(emptyList())
+        else combine(meses.map { mes ->
+            marcajes.whereEqualTo(campo, valor).whereEqualTo("mes", mes).enVivo(emptyList<Marcaje>()) { it.aMarcajes() }
+        }) { it.toList().flatten().sortedBy { m -> m.timestampMillis ?: Long.MAX_VALUE } }
 
     // ---------- Bajas, desvinculación y eliminación de cuentas ----------
 
@@ -577,12 +680,8 @@ class FirestoreRepository @Inject constructor() {
     )
 
     /** Ex colaboradores de la empresa (para que sus marcajes sigan apareciendo en los reportes). */
-    fun observarExColaboradores(adminId: String): Flow<List<Usuario>> = callbackFlow {
-        val reg = exColaboradores(adminId).addSnapshotListener { s, _ ->
-            trySend(s?.documents?.map { it.aExColaborador(adminId) } ?: emptyList())
-        }
-        awaitClose { reg.remove() }
-    }
+    fun observarExColaboradores(adminId: String): Flow<List<Usuario>> =
+        exColaboradores(adminId).enVivo(emptyList()) { s -> s.documents.map { it.aExColaborador(adminId) } }
 
     /** El administrador retira al colaborador del equipo: se guarda una copia y el colaborador queda libre para otra empresa. */
     suspend fun desvincularColaborador(u: Usuario) {
@@ -672,6 +771,12 @@ class FirestoreRepository @Inject constructor() {
         }
     }
 }
+
+/** Marcajes de una empresa en un mes; [delServidor] es false mientras solo se tenga lo guardado en el teléfono. */
+data class MarcajesMes(val mes: String, val lista: List<Marcaje>, val delServidor: Boolean)
+
+/** Estado de las lecturas en vivo, para avisar en pantalla. */
+enum class AvisoLectura { NINGUNO, SIN_SERVIDOR, FALLO }
 
 /** Estado de la huella facial del colaborador. */
 sealed interface EstadoHuella {

@@ -81,6 +81,9 @@ class ColaboradorViewModel @Inject constructor(
     val mensaje = MutableStateFlow<String?>(null)
     val procesando = MutableStateFlow(false)
 
+    /** Aviso cuando los datos no se pueden actualizar (cuota agotada, sin conexión…). */
+    val avisoLectura = repo.avisoLectura.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.juanreyna.registrotiempo.data.repository.AvisoLectura.NINGUNO)
+
     private val usuario = repo.observarUsuario(uid).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** true cuando el servidor confirma que el perfil ya no existe (el empleador eliminó la cuenta). */
@@ -88,9 +91,9 @@ class ColaboradorViewModel @Inject constructor(
     private val empresa = usuario.filterNotNull().flatMapLatest { if (it.adminId.isBlank()) flowOf(null) else repo.observarEmpresa(it.adminId) }
     private val hoy = repo.observarMarcajesColaborador(uid, "fecha", Fechas.hoy())
     private val mes = mesSeleccionado.flatMapLatest { repo.observarMarcajesColaborador(uid, "mes", it) }
-    private val justif = repo.observarJustificaciones("colaboradorId", uid)
+    private val justif = repo.observarJustificacionesColaborador(uid)
     private val reloj = flow { while (true) { emit(System.currentTimeMillis()); delay(30_000) } }
-    private val descuentos = repo.observarDescuentos("colaboradorId", uid)
+    private val descuentos = repo.observarDescuentosColaborador(uid)
 
     val ui: StateFlow<UiColaborador> = combine(usuario, empresa, hoy, mes, justif) { u, e, h, m, j ->
         // Solo los datos de la empresa actual (si antes trabajó en otra, sus marcajes no se mezclan)
@@ -148,11 +151,11 @@ class ColaboradorViewModel @Inject constructor(
     // ---------- Pagos (Premium) ----------
     /** Pagos que le registró su empleador actual, del más reciente al más antiguo. */
     val pagos: StateFlow<List<com.juanreyna.registrotiempo.domain.model.Pago>> =
-        combine(usuario.filterNotNull(), repo.observarPagos("colaboradorId", uid)) { u, ps -> ps.filter { it.adminId == u.adminId } }
+        combine(usuario.filterNotNull(), repo.observarPagosColaborador(uid)) { u, ps -> ps.filter { it.adminId == u.adminId } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val marcajesPendientes = combine(usuario.filterNotNull(), pagos) { u, ps ->
-        com.juanreyna.registrotiempo.domain.calc.CierrePago.mesesPara(com.juanreyna.registrotiempo.domain.calc.CierrePago.inicioPendiente(u, ps))
+        com.juanreyna.registrotiempo.domain.calc.CierrePago.mesesPara(com.juanreyna.registrotiempo.domain.calc.CierrePago.inicioLectura(u, ps))
     }.distinctUntilChanged().flatMapLatest { repo.observarMarcajesMeses("colaboradorId", uid, it) }
 
     /** Por cobrar desde el último pago: vuelve a cero cada vez que el empleador registra un pago. */
@@ -166,10 +169,11 @@ class ColaboradorViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST") val ms = d[4] as List<Marcaje>
         val hoy = Fechas.hoy()
         val desde = com.juanreyna.registrotiempo.domain.calc.CierrePago.inicioPendiente(u, ps, hoy)
+        val ultimo = com.juanreyna.registrotiempo.domain.calc.CierrePago.ultimoDe(u, ps)
         PorCobrar(
-            liq = com.juanreyna.registrotiempo.domain.calc.CierrePago.liquidar(u, ms, ds, desde, hoy, ahora),
-            vence = com.juanreyna.registrotiempo.domain.calc.CierrePago.vencimiento(e.frecuenciaPago, e.diaPago, desde, hoy),
-            ultimo = ps.maxByOrNull { it.hasta },
+            liq = com.juanreyna.registrotiempo.domain.calc.CierrePago.liquidar(u, ms, ds, desde, hoy, ahora, ultimo),
+            vence = com.juanreyna.registrotiempo.domain.calc.CierrePago.vencimiento(e.frecuenciaPago, e.diaPago, desde, hoy, ultimo),
+            ultimo = ultimo,
             frecuencia = com.juanreyna.registrotiempo.domain.calc.CierrePago.textoFrecuencia(e.frecuenciaPago, e.diaPago)
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -241,6 +245,8 @@ class ColaboradorViewModel @Inject constructor(
         if (ultimo != null && System.currentTimeMillis() - ultimo < 60_000) {
             mensaje.value = tr("Espera al menos 60 segundos entre marcajes"); return@launch
         }
+        // Termina su día desde el descanso: ya no estaba trabajando, así que puede marcar desde cualquier lugar
+        val desdeDescanso = tipo == TipoMarcaje.SALIDA && ui.value.marcajesHoy.lastOrNull()?.tipo == TipoMarcaje.INICIO_DESCANSO
         procesando.value = true
         try {
             when (val r = ubicacion.validar(e.geocerca).also { ultimaUbicacion.value = it }) {
@@ -251,14 +257,14 @@ class ColaboradorViewModel @Inject constructor(
                 ResultadoUbicacion.SinSenal -> mensaje.value = tr("No se pudo obtener tu ubicación. Activa el GPS e inténtalo de nuevo.")
                 is ResultadoUbicacion.Valida -> {
                     repo.registrarMarcaje(u, tipo, r.latitud, r.longitud, r.distanciaMetros, r.dentro, validacionFacial && tipo.requiereRostro)
-                    if (!r.dentro) runCatching {
+                    if (!r.dentro && !desdeDescanso) runCatching {
                         repo.registrarAlerta(u, "FUERA_RANGO", tr("{0} a {1} m del centro de {2}", tipo.etiqueta, r.distanciaMetros.toInt(), e.geocerca.nombre))
                     }
                     val incidencia = incidenciaAlMarcar(u, tipo)
                     incidencia?.let { (t, det) -> runCatching { repo.registrarAlerta(u, t.name, det) } }
                     mensaje.value = "${tipo.etiqueta} registrado" + when {
                         incidencia != null -> tr(" · {0}: justifícala en la pestaña Justificar", incidencia.first.etiqueta)
-                        !r.dentro -> tr(" (fuera de la geocerca: envía una justificación)")
+                        !r.dentro && !desdeDescanso -> tr(" (fuera de la geocerca: envía una justificación)")
                         else -> ""
                     }
                 }
@@ -271,11 +277,15 @@ class ColaboradorViewModel @Inject constructor(
     }
 
     /** Incidencia del marcaje recién registrado frente al horario (tardanza, descanso fuera de horario, retorno tardío, salida antes o después). */
-    private fun incidenciaAlMarcar(u: Usuario, tipo: TipoMarcaje): Pair<TipoIncidencia, String>? =
-        ReglasMarcaje.evaluar(
-            u.horario.deFecha(ui.value.marcajesHoy.firstOrNull()?.fecha ?: Fechas.hoy()), tipo, System.currentTimeMillis(),
+    private fun incidenciaAlMarcar(u: Usuario, tipo: TipoMarcaje): Pair<TipoIncidencia, String>? {
+        // Salida desde el descanso: dejó de trabajar cuando empezó el descanso
+        val ultimo = ui.value.marcajesHoy.lastOrNull()
+        val hora = ultimo?.timestampMillis?.takeIf { tipo == TipoMarcaje.SALIDA && ultimo.tipo == TipoMarcaje.INICIO_DESCANSO } ?: System.currentTimeMillis()
+        return ReglasMarcaje.evaluar(
+            u.horario.deFecha(ui.value.marcajesHoy.firstOrNull()?.fecha ?: Fechas.hoy()), tipo, hora,
             ui.value.marcajesHoy.lastOrNull { it.tipo == TipoMarcaje.INICIO_DESCANSO }?.timestampMillis
-        )?.let { it.tipo to it.detalle }
+        )?.takeIf { u.controla(it.tipo) }?.let { it.tipo to it.detalle }
+    }
 
     fun enviarJustificacion(motivo: MotivoJustificacion, detalle: String, fecha: String, incidencia: TipoIncidencia?) = viewModelScope.launch {
         val u = ui.value.usuario ?: return@launch

@@ -390,6 +390,19 @@ fun BannerVip(mensaje: String, alVer: () -> Unit, alCerrar: (() -> Unit)?) {
     }
 }
 
+/** Los datos no se pudieron actualizar: se sigue mostrando lo último que se leyó. */
+@Composable
+fun BannerLectura(aviso: com.juanreyna.registrotiempo.data.repository.AvisoLectura) {
+    val texto = when (aviso) {
+        com.juanreyna.registrotiempo.data.repository.AvisoLectura.NINGUNO -> return
+        com.juanreyna.registrotiempo.data.repository.AvisoLectura.FALLO ->
+            tr("No se pudieron actualizar algunos datos. No se ha borrado nada: la app lo volverá a intentar en unos minutos.")
+        com.juanreyna.registrotiempo.data.repository.AvisoLectura.SIN_SERVIDOR ->
+            tr("Sin conexión con el servidor: ves los últimos datos guardados en este teléfono.")
+    }
+    Text(texto, Modifier.fillMaxWidth().background(AmbarTinte).padding(12.dp), style = MaterialTheme.typography.bodySmall)
+}
+
 @Composable
 fun Cargando() {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Teal) }

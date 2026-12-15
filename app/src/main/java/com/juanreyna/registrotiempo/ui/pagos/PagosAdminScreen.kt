@@ -138,8 +138,9 @@ private fun EtiquetaClara(texto: String, color: Color?) {
 
 /** Pantalla completa de pagos del empleador: por pagar, día de pago e historial. */
 @Composable
-fun PagosAdminScreen(vm: PagosAdminViewModel, alVolver: () -> Unit) {
+fun PagosAdminScreen(vm: PagosAdminViewModel, aviso: com.juanreyna.registrotiempo.data.repository.AvisoLectura, alVolver: () -> Unit) {
     BackHandler(onBack = alVolver)
+    val verTodo by vm.verTodo.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val mensaje by vm.mensaje.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -153,6 +154,7 @@ fun PagosAdminScreen(vm: PagosAdminViewModel, alVolver: () -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         MarcoPantalla(titulo = tr("Pagos del equipo"), subtitulo = e?.nombreComercial, alVolver = alVolver) {
+            com.juanreyna.registrotiempo.ui.components.BannerLectura(aviso)
             if (e == null || ui.cargando) { Cargando(); return@MarcoPantalla }
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
@@ -217,6 +219,12 @@ fun PagosAdminScreen(vm: PagosAdminViewModel, alVolver: () -> Unit) {
                     if (ui.pagos.isEmpty()) item { TextoCentrado(tr("Todavía no registraste pagos. Usa \"Pagar y cerrar\" en la pestaña Por pagar.")) }
                     items(ui.pagos, key = { it.id }) { p ->
                         TarjetaPagoHistorial(p, mon, alCompartir = { vm.compartirConstancia(p) }, alAnular = if (p.estado != EstadoPago.CONFIRMADO) ({ anular = p }) else null)
+                    }
+                    if (!verTodo) item {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(tr("Se muestran los pagos de los últimos 12 meses."), style = MaterialTheme.typography.bodySmall, color = TextoSecundario)
+                            TextButton(onClick = { vm.verPagosAnteriores() }) { Text(tr("Ver pagos anteriores"), color = Teal, fontWeight = FontWeight.Bold) }
+                        }
                     }
                 }
                 item { Spacer(Modifier.height(24.dp)) }
@@ -284,7 +292,7 @@ private fun TarjetaFilaPago(f: FilaPago, mon: String, alPagar: () -> Unit) {
         }
         BotonPill(
             if (p.vacia) tr("Sin nada que pagar") else tr("Pagar y cerrar · {0}", dinero(mon, p.neto)), alPagar,
-            color = if (f.vence.vencido && p.neto > 0) Rojo else Teal, enabled = !p.vacia, icono = Icons.Default.Payments, alto = 46.dp
+            color = if (f.vence.vencido && p.neto > 0) Rojo else Teal, enabled = !p.vacia && p.desde <= Fechas.hoy(), icono = Icons.Default.Payments, alto = 46.dp
         )
     }
 }
@@ -388,7 +396,9 @@ private fun DialogoPagar(vm: PagosAdminViewModel, f: FilaPago, frecuencia: Frecu
     val hoy = Fechas.hoy()
     val desde = f.pendiente.desde
     val diaDePago = CierrePago.diaDePago(frecuencia, diaPago, desde).takeIf { it in desde..hoy }
-    var hasta by remember { mutableStateOf(hoy) }
+    // Por defecto se paga hasta hoy solo si ya marcó su salida; si no, hasta ayer
+    val ayer = Fechas.sumarDias(hoy, -1)
+    var hasta by remember { mutableStateOf(if (f.hoyCerrado || ayer < desde) hoy else ayer) }
     val liq = remember(hasta, f) { vm.liquidacion(f, hasta) }
     var montoTexto by remember(liq.neto) { mutableStateOf("%.2f".format(java.util.Locale.US, liq.neto)) }
     var metodo by remember { mutableStateOf(MetodoPago.EFECTIVO) }
@@ -412,11 +422,14 @@ private fun DialogoPagar(vm: PagosAdminViewModel, f: FilaPago, frecuencia: Frecu
                 Text(tr("¿Hasta qué día le pagas?"), fontWeight = FontWeight.SemiBold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(hasta == hoy, { hasta = hoy }, { Text(tr("Hasta hoy")) })
-                    val ayer = Fechas.sumarDias(hoy, -1)
                     if (ayer >= desde) FilterChip(hasta == ayer, { hasta = ayer }, { Text(tr("Hasta ayer")) })
                     if (diaDePago != null && diaDePago != hoy && diaDePago != ayer) FilterChip(hasta == diaDePago, { hasta = diaDePago }, { Text(tr("Día de pago {0}", Fechas.diaCorto(diaDePago))) })
                 }
                 CampoFecha(tr("Fecha de corte (incluida)"), hasta) { nueva -> hasta = nueva.coerceIn(desde, hoy) }
+                if (hasta == hoy && !f.hoyCerrado) Text(
+                    tr("{0} aún no marca su salida de hoy: lo que trabaje después de este pago quedará por cobrar en el siguiente.", nombre),
+                    style = MaterialTheme.typography.bodySmall, color = Ambar
+                )
 
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFF7F9FC)).border(1.dp, Borde, RoundedCornerShape(14.dp)).padding(12.dp),
@@ -425,6 +438,7 @@ private fun DialogoPagar(vm: PagosAdminViewModel, f: FilaPago, frecuencia: Frecu
                     FilaDato(tr("Periodo"), "${Fechas.fechaCorta(liq.desde)} – ${Fechas.fechaCorta(liq.hasta)}")
                     FilaDato(tr("Días trabajados"), "${liq.diasTrabajados}")
                     FilaDato(tr("Horas efectivas"), Fechas.duracion(liq.minutos))
+                    liq.trasUltimoPago?.let { d -> FilaDato(tr("Incluye del {0}, tras el último pago", Fechas.diaCorto(d.fecha)), Fechas.duracion(d.minutosEfectivos)) }
                     FilaDato(tr("Ganado ({0}/h)", dinero(mon, liq.valorHora)), dinero(mon, liq.bruto))
                     liq.descuentos.forEach { d -> FilaDato("− ${d.concepto} (${Fechas.diaCorto(d.fecha)})", "−${dinero(mon, d.monto)}", colorValor = Rojo) }
                     HorizontalDivider(color = Borde)

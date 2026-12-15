@@ -178,6 +178,7 @@ object ContenidoManual {
                     tr("Ajusta su horario si es distinto al del equipo y toca «Guardar».")
                 ),
                 listOf(
+                    tr("«Trabajador de confianza»: solo te avisa si marca fuera de la zona o si no marca su salida. No cambia sus horas ni su pago."),
                     tr("Desactiva «Activo» para que deje de marcar sin perder su historial."),
                     tr("«Desvincular» lo retira del equipo; «Eliminar cuenta» borra su perfil.")
                 )),
@@ -229,7 +230,10 @@ object ContenidoManual {
                     tr("Al registrar el pago, lo trabajado hasta esa fecha queda saldado y el contador del colaborador empieza de cero al día siguiente."),
                     tr("El colaborador confirma que lo recibió o lo observa; en «Historial» ves el estado de cada pago, compartes la constancia en PDF o anulas un pago registrado por error.")
                 ),
-                listOf(tr("Si aún no le pagaste con la app, lo pendiente se cuenta desde el inicio del mes.")))
+                listOf(
+                    tr("Si aún no le pagaste con la app, lo pendiente se cuenta desde el inicio del mes."),
+                    tr("Si pagas hasta hoy antes de que marque su salida, lo que trabaje después quedará por cobrar en el siguiente pago.")
+                ))
         )),
         Capitulo(tr("Cuenta y seguridad"), listOf(
             Tema((if (P) tr("Perfil, plan Premium y sesión") else tr("Perfil y sesión")), Icons.Default.AccountCircle,
@@ -309,6 +313,7 @@ object ContenidoManual {
                     tr("Al llegar toca «Ingreso» y verifica tu rostro."),
                     tr("Al salir a refrigerio toca «Inicio Descanso»."),
                     tr("Al volver toca «Fin Descanso» y verifica tu rostro."),
+                    tr("Si ya no regresas del descanso, toca «Salida»: cobras lo trabajado hasta que empezó. Si lo olvidas, tu día se cierra solo a esa hora."),
                     tr("Si tu empleador activó el permiso a SS.HH. y vas a los servicios higiénicos, toca «Ir a SS.HH. (pausa)»: tu tiempo se detiene y no se paga. Al regresar toca «Regresé de SS.HH.» para que vuelva a correr."),
                     tr("Al terminar toca «Salida»: se cierra tu jornada y se calcula tu pago.")
                 ),

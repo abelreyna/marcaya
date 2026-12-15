@@ -198,6 +198,7 @@ fun AdminScreen(
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val incidencias by vm.incidencias.collectAsStateWithLifecycle()
+    val avisoLectura by vm.avisoLectura.collectAsStateWithLifecycle()
     val admin by vm.admin.collectAsStateWithLifecycle()
     val mensaje by vm.mensaje.collectAsStateWithLifecycle()
     val leidas by vm.leidas.collectAsStateWithLifecycle()
@@ -213,7 +214,7 @@ fun AdminScreen(
     var verPagos by rememberSaveable { mutableStateOf(false) }
     val premium = ui.empresa?.esPremium() == true
     if (verPagos && premium) {
-        com.juanreyna.registrotiempo.ui.pagos.PagosAdminScreen(pagosVm) { verPagos = false }
+        com.juanreyna.registrotiempo.ui.pagos.PagosAdminScreen(pagosVm, avisoLectura) { verPagos = false }
         return
     }
 
@@ -252,6 +253,7 @@ fun AdminScreen(
             }
         ) {
             infoVip.mensaje?.let { BannerVip(it, alVerVip, if (infoVip.cerrable) alCerrarBanner else null) }
+            com.juanreyna.registrotiempo.ui.components.BannerLectura(avisoLectura)
             val empresa = ui.empresa
             if (empresa == null) { Cargando(); return@MarcoPantalla }
             when (pestana) {
@@ -509,6 +511,7 @@ private fun PestanaEquipo(vm: AdminViewModel, ui: UiAdmin) {
                         else tr("Avanzado · {0}/mes ({1}/h) · {2}", dinero(e.moneda.simbolo, c.sueldoBase), dinero(e.moneda.simbolo, c.valorHora), c.regimen.etiqueta),
                         style = MaterialTheme.typography.bodySmall, color = TextoSecundario
                     )
+                    if (c.trabajadorConfianza) ChipSimple(tr("De confianza"), Teal)
                 }
                 if (u.activo) Icon(Icons.Default.CheckCircle, tr("Activo"), tint = VerdeEsmeralda) else ChipSimple(tr("Inactivo"), Rojo)
                 Spacer(Modifier.width(4.dp))
@@ -715,6 +718,18 @@ private fun DialogoColaborador(
                 )
                 Text(tr("Para cambiar el horario de varios colaboradores a la vez usa la pestaña Horarios."),
                     style = MaterialTheme.typography.bodySmall, color = Teal)
+                HorizontalDivider(color = Borde)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Trabajador de confianza"), fontWeight = FontWeight.SemiBold)
+                        Text(
+                            tr("Solo se avisa si marca fuera de la zona o si no marca su salida. Sus horas y su pago se calculan igual."),
+                            style = MaterialTheme.typography.bodySmall, color = TextoSecundario
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Switch(cfg.trabajadorConfianza, { cfg = cfg.copy(trabajadorConfianza = it) }, colors = SwitchDefaults.colors(checkedTrackColor = Teal))
+                }
                 HorizontalDivider(color = Borde)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

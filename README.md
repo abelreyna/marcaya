@@ -137,6 +137,7 @@ app/src/main/java/com/juanreyna/registrotiempo/
 ├── ui/        # Login, Registro, Admin (Panel, Equipo, Horarios, Zonas, Incidencias, Reportes), Colaborador, Perfil, Ajustes
 └── util/      # Haversine, anti-GPS falso, prueba de vida, exportación de reportes, actualizaciones, fechas (Lima)
 firestore.rules        # reglas de seguridad de Firestore
+firestore.indexes.json # índices compuestos (publicarlos ANTES que la versión de la app que los usa)
 docs/screenshots/      # capturas de la app
 docs/eliminar-cuenta.html  # página pública para solicitar la eliminación de la cuenta (Google Play)
 docs/terminos.html        # términos del servicio (enlazados en la ficha de Google Play)
