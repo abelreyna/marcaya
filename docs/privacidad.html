@@ -20,81 +20,141 @@
   th, td { text-align:left; padding:8px; border-bottom:1px solid #E3E7ED; vertical-align:top; }
   .destacado { border-left:4px solid var(--verde); background:#E9F6F2; padding:12px 14px; border-radius:8px; }
   footer { text-align:center; color:var(--gris); font-size:.85rem; padding-bottom:32px; }
+  h3 { color:var(--azul); font-size:1rem; margin-bottom:4px; }
+  header a { color:#fff; }
+  @media (max-width:600px) {
+    .tabla tr:first-child { display:none; }
+    .tabla table, .tabla tbody, .tabla tr, .tabla td { display:block; }
+    .tabla tr { border-bottom:1px solid #E3E7ED; padding:10px 0; }
+    .tabla td { border:0; padding:3px 0; }
+    .tabla td:first-child { font-weight:600; color:var(--azul); }
+    .tabla td[data-t]:not(:first-child)::before { content:attr(data-t) ": "; color:var(--gris); font-weight:600; }
+  }
 </style>
 </head>
 <body>
 <header>
   <h1>Política de Privacidad de Marcaya</h1>
-  <p>Vigente desde el 12 de diciembre de 2026 · Actualizada el 14 de diciembre de 2026 · Juan Abel Reyna Gonzales</p>
+  <p>Vigente desde el 12 de diciembre de 2026 · Actualizada el 17 de diciembre de 2026 · Juan Abel Reyna Gonzales · <a href="privacy.html" lang="en">Read in English</a></p>
 </header>
 <main>
   <section>
-    <h2>1. Quién es responsable</h2>
-    <p><strong>Marcaya</strong> (paquete <code>com.juanreyna.registrotiempo</code>) es una aplicación de control de asistencia desarrollada por <strong>Juan Abel Reyna Gonzales</strong>, Ingeniero Industrial, en Perú. Para cualquier consulta sobre tus datos escribe a <a href="mailto:abel.reynago@gmail.com">abel.reynago@gmail.com</a>.</p>
-    <p>La empresa que usa Marcaya para registrar la asistencia de su personal (el «empleador» o «administrador») decide qué datos de sus trabajadores registra y con qué fin laboral. Esta política se rige por la Ley N.º 29733, Ley de Protección de Datos Personales del Perú, y su reglamento.</p>
+    <h2>1. Quién es responsable y a quién se aplica</h2>
+    <p><strong>Marcaya</strong> (paquete <code>com.juanreyna.registrotiempo</code>) es una aplicación de control de asistencia desarrollada en Perú por <strong>Juan Abel Reyna Gonzales</strong>, Ingeniero Industrial. Esta política se aplica a todas las personas que usan Marcaya, en cualquier país. Contacto para todo lo relacionado con tus datos: <a href="mailto:abel.reynago@gmail.com">abel.reynago@gmail.com</a>.</p>
+    <ul>
+      <li><strong>Tu empleador</strong> (la empresa o el administrador que te dio su código) es el <strong>responsable del tratamiento</strong> de los datos laborales: decide qué registra, con qué fin y durante cuánto tiempo. Nosotros tratamos esos datos por su cuenta, como encargados.</li>
+      <li><strong>Juan Abel Reyna Gonzales</strong> es responsable de los datos necesarios para crear tu cuenta, dar seguridad al servicio y responder tus consultas.</li>
+    </ul>
+    <p>Aplicamos la Ley N.º 29733 del Perú y su reglamento. Si la ley del país donde estás te da más derechos, también los respetamos (sección 8).</p>
   </section>
 
   <section>
-    <h2>2. Datos que recogemos</h2>
-    <table>
-      <tr><th>Dato</th><th>Para qué se usa</th></tr>
-      <tr><td>Nombre, correo y foto de tu cuenta de Google</td><td>Iniciar sesión y mostrar tu perfil.</td></tr>
-      <tr><td>Nombre completo, DNI o Carnet de Extranjería, teléfono, cargo y fecha de ingreso</td><td>Identificarte ante tu empleador y generar reportes laborales exigidos por ley (registro de asistencia, boletas, PLAME).</td></tr>
-      <tr><td>Ubicación precisa (GPS) en el momento de marcar</td><td>Comprobar que estás dentro de la zona de trabajo y calcular la distancia en metros. Solo se lee al marcar, con la app abierta; no se hace seguimiento en segundo plano.</td></tr>
-      <tr><td>Hora de cada marcaje (hora del servidor)</td><td>Registrar ingreso, descanso y salida, y calcular horas trabajadas.</td></tr>
-      <tr><td>Tarifa, sueldo, régimen laboral, sistema de pensiones, descuentos y justificaciones</td><td>Calcular el pago y la boleta, y gestionar incidencias.</td></tr>
-      <tr><td>Pagos registrados por tu empleador: periodo pagado, monto, medio de pago (efectivo, Yape, Plin, transferencia), número de operación y nota opcional, y tu confirmación u observación</td><td>Llevar el control de lo pagado y lo que queda por cobrar, y emitir la constancia de pago.</td></tr>
-      <tr><td>Foto de perfil opcional</td><td>Mostrarla en tu perfil. Solo si tú la eliges.</td></tr>
-      <tr><td>Nombre comercial, RUC y razón social (administradores)</td><td>Identificar a la empresa en reportes y planillas.</td></tr>
-      <tr><td>Identificadores técnicos (token de notificaciones, verificación de integridad de la app)</td><td>Enviar notificaciones y proteger el servicio contra fraudes.</td></tr>
-    </table>
+    <h2>2. Qué datos tratamos, para qué y con qué base legal</h2>
+    <div class="tabla"><table>
+      <tr><th>Dato</th><th>Para qué se usa</th><th>Base legal</th></tr>
+      <tr><td data-t="Dato">Nombre, correo e identificador de tu cuenta de Google</td><td data-t="Para qué se usa">Iniciar sesión y mostrar tu perfil.</td><td data-t="Base legal">Prestarte el servicio que pides (contrato).</td></tr>
+      <tr><td data-t="Dato">Nombre completo, documento de identidad, teléfono, cargo, fecha de ingreso y horario</td><td data-t="Para qué se usa">Identificarte ante tu empleador y generar sus reportes laborales.</td><td data-t="Base legal">Relación laboral y obligaciones legales de tu empleador.</td></tr>
+      <tr><td data-t="Dato">Ubicación precisa (GPS)</td><td data-t="Para qué se usa">Comprobar si estás dentro de la zona de trabajo. Se lee al abrir la pantalla de marcaje y al marcar; solo se guarda con cada marca. Nunca se lee en segundo plano. El administrador también puede usarla para fijar la zona.</td><td data-t="Base legal">Control de asistencia por tu empleador, y el permiso de ubicación que das en tu teléfono.</td></tr>
+      <tr><td data-t="Dato">Marcas: ingreso, descansos, pausas para servicios higiénicos y salida, con la hora del servidor</td><td data-t="Para qué se usa">Registrar la asistencia y calcular las horas trabajadas.</td><td data-t="Base legal">Relación laboral y obligaciones legales de tu empleador.</td></tr>
+      <tr><td data-t="Dato">Alertas de GPS falso o de marca fuera de zona, tardanzas, faltas y justificaciones</td><td data-t="Para qué se usa">Prevenir fraudes y gestionar incidencias. Evita escribir datos de salud en una justificación si no son necesarios.</td><td data-t="Base legal">Interés legítimo en un registro de asistencia fiable, y relación laboral.</td></tr>
+      <tr><td data-t="Dato">Tarifa, sueldo, régimen laboral, sistema de pensiones, descuentos y pagos (monto, medio, número de operación, nota y tu confirmación)</td><td data-t="Para qué se usa">Calcular el pago y llevar el control de lo pagado.</td><td data-t="Base legal">Relación laboral y obligaciones legales de tu empleador.</td></tr>
+      <tr><td data-t="Dato">Huella facial (dato biométrico)</td><td data-t="Para qué se usa">Confirmar que eres tú quien marca (sección 3).</td><td data-t="Base legal">Tu consentimiento expreso, y cualquier otro requisito que exija la ley de tu país.</td></tr>
+      <tr><td data-t="Dato">Foto de perfil opcional</td><td data-t="Para qué se usa">Mostrarla en tu perfil.</td><td data-t="Base legal">Tu consentimiento: solo si tú la eliges.</td></tr>
+      <tr><td data-t="Dato">Nombre comercial, RUC y razón social (administradores)</td><td data-t="Para qué se usa">Identificar a la empresa en los reportes.</td><td data-t="Base legal">Prestar el servicio (contrato).</td></tr>
+      <tr><td data-t="Dato">Datos técnicos: identificador de notificaciones, comprobación de integridad de la app y datos de diagnóstico de los componentes de Google</td><td data-t="Para qué se usa">Enviar avisos, proteger el servicio y mantenerlo en funcionamiento.</td><td data-t="Base legal">Interés legítimo en la seguridad y el funcionamiento del servicio.</td></tr>
+    </table></div>
+    <p>El documento, el teléfono y los datos laborales son necesarios para registrarte en el equipo de tu empleador; sin ellos no es posible usar la app como colaborador. No usamos cookies, publicidad ni herramientas de análisis de comportamiento dentro de la app.</p>
   </section>
 
   <section>
-    <h2>3. Cámara y reconocimiento de rostro</h2>
+    <h2>3. Cámara y datos biométricos</h2>
     <div class="destacado">
-      <p><strong>No guardamos ninguna imagen de tu rostro.</strong> Al marcar, la cámara frontal primero confirma en tu propio celular que eres el colaborador de la cuenta y luego que hay una persona real (parpadeo y giro de cabeza, con Google ML Kit). Las imágenes se analizan en la memoria del teléfono y se descartan al instante; no se suben a servidores.</p>
-      <p><strong>Huella facial (dato biométrico).</strong> Para confirmar tu identidad, la primera vez que marcas y solo con tu consentimiento expreso, la app calcula en tu celular una huella facial: una lista de 128 números que no permite reconstruir tu imagen. Esa huella se guarda en nuestra base de datos (Google Cloud Firestore) vinculada a tu cuenta y se usa únicamente para verificar tu asistencia. Solo tú y tu empleador pueden acceder a ella; tu empleador puede borrarla en cualquier momento (y se borra al desvincularte o eliminar tu cuenta). Puedes revocar tu consentimiento pidiéndole a tu empleador que la borre o escribiendo al correo de contacto; sin huella registrada no podrás marcar con verificación facial. Tratamos este dato sensible conforme a la Ley N.° 29733 de Protección de Datos Personales.</p>
+      <p><strong>No guardamos ninguna imagen de tu rostro.</strong> Al marcar el ingreso y el fin del descanso, la cámara frontal comprueba en tu propio teléfono que eres tú y que hay una persona real (parpadeo y giro de cabeza). Las imágenes se analizan en la memoria del teléfono y se descartan al instante; no se suben a ningún servidor.</p>
+      <p><strong>Huella facial.</strong> La primera vez, y solo si pulsas «Acepto y registro mi rostro», la app calcula en tu teléfono una lista de 128 números que representa tu rostro y no es una fotografía. Se guarda en nuestra base de datos, vinculada a tu cuenta.</p>
     </div>
+    <ul>
+      <li><strong>Uso único:</strong> verificar tu identidad al marcar. No se vende, no se alquila, no se usa para publicidad ni para identificarte en otros lugares, y no se cede a terceros distintos de los indicados en la sección 4.</li>
+      <li><strong>Quién accede:</strong> tu propia cuenta y la de tu empleador, además de Google como proveedor de alojamiento.</li>
+      <li><strong>Cuánto dura:</strong> se borra cuando tu empleador la restablece o te retira del equipo, o cuando eliminas tu cuenta. Si tu empleador elimina su empresa, la huella queda vinculada a tu cuenta hasta que la elimines o nos pidas borrarla.</li>
+      <li><strong>Cómo retirar tu consentimiento:</strong> en cualquier momento, sin dar motivos, pidiéndoselo a tu empleador o escribiendo a <a href="mailto:abel.reynago@gmail.com">abel.reynago@gmail.com</a>, o eliminando tu cuenta. Retirarlo no afecta a lo tratado antes. Sin huella facial, la app no permite marcar el ingreso ni el fin del descanso; en ese caso tu empleador debe ofrecerte otra forma de registrar tu asistencia, y no debería perjudicarte por negarte.</li>
+    </ul>
+    <p><strong>Aviso para empleadores.</strong> En varios países, entre ellos los de la Unión Europea y el Reino Unido, el consentimiento del trabajador puede no bastar para usar biometría en el control de asistencia. Antes de usar Marcaya comprueba que tu ley lo permite, realiza la evaluación de impacto si corresponde y ofrece una alternativa sin biometría. Si tu ley no lo permite, no uses la verificación facial de Marcaya.</p>
   </section>
 
   <section>
     <h2>4. Con quién se comparten los datos</h2>
     <ul>
-      <li><strong>Tu empleador</strong>: ve tus marcajes, ubicación al marcar, horas, pagos, descuentos y justificaciones. Cada empresa solo ve a su propio personal.</li>
-      <li><strong>Google (proveedor de infraestructura)</strong>: Firebase Authentication, Cloud Firestore, Remote Config, Cloud Messaging y App Check almacenan y procesan los datos por cuenta nuestra. Google Maps se usa solo para que el administrador dibuje la zona de trabajo.</li>
+      <li><strong>Tu empleador:</strong> ve tu perfil laboral, tus marcas con su ubicación, horas, pagos, descuentos, incidencias y justificaciones. Cada empresa solo ve a su propio personal.</li>
+      <li><strong>Google</strong>, como proveedor de infraestructura: inicio de sesión, base de datos (Cloud Firestore), configuración remota, notificaciones, comprobación de integridad, mapas y detección de rostro en el teléfono (ML Kit, que puede enviar a Google datos técnicos de rendimiento, pero no las imágenes).</li>
+      <li><strong>Autoridades</strong>, solo cuando una ley o una orden válida nos obligue.</li>
     </ul>
-    <p>No vendemos tus datos, no los usamos para publicidad y no los compartimos con otros terceros, salvo requerimiento de una autoridad competente.</p>
+    <p><strong>No vendemos tus datos</strong> ni los compartimos para publicidad, tampoco en el sentido que dan a esos términos las leyes de California y de otros estados de EE. UU.</p>
   </section>
 
   <section>
-    <h2>5. Seguridad</h2>
-    <ul>
-      <li>Toda la comunicación viaja cifrada (HTTPS/TLS).</li>
-      <li>Reglas de acceso en el servidor: cada usuario solo ve lo que le corresponde, y los marcajes no se pueden editar ni borrar desde el celular del trabajador.</li>
-      <li>Los datos de sesión en el teléfono se cifran con Android Keystore.</li>
-      <li>Se detectan ubicaciones falsas y se usa la hora oficial del servidor.</li>
-    </ul>
+    <h2>5. Transferencias internacionales</h2>
+    <p>La base de datos de Marcaya está alojada por Google en <strong>Santiago, Chile</strong>. Otros servicios de Google, como el inicio de sesión o las notificaciones, pueden tratar datos en Estados Unidos y en otros países. El desarrollador accede desde Perú cuando necesita dar soporte. Por tanto, es probable que tus datos se traten fuera de tu país, en lugares cuya ley puede ofrecer una protección distinta.</p>
+    <p>Las <a href="https://firebase.google.com/terms/data-processing-terms">condiciones de tratamiento de datos de Firebase</a> incluyen cláusulas contractuales tipo para las transferencias desde el Espacio Económico Europeo, el Reino Unido y Suiza. Puedes pedirnos más información sobre estas garantías.</p>
   </section>
 
   <section>
     <h2>6. Cuánto tiempo los conservamos</h2>
-    <p>Los datos se conservan mientras tu cuenta esté activa. Los registros de asistencia pueden conservarse por el plazo que exige la normativa laboral peruana para el registro de control de asistencia (DS 004-2006-TR), como respaldo del empleador y del trabajador.</p>
+    <div class="tabla"><table>
+      <tr><th>Dato</th><th>Plazo</th></tr>
+      <tr><td data-t="Dato">Cuenta y perfil</td><td data-t="Plazo">Hasta que elimines tu cuenta o tu empleador la elimine.</td></tr>
+      <tr><td data-t="Dato">Huella facial</td><td data-t="Plazo">Según lo indicado en la sección 3.</td></tr>
+      <tr><td data-t="Dato">Marcas, incidencias, justificaciones, descuentos y pagos</td><td data-t="Plazo">Mientras tu empleador los necesite y la ley laboral de su país lo exija. Se borran cuando tu empleador elimina tu historial o su empresa.</td></tr>
+      <tr><td data-t="Dato">Copia mínima de un excolaborador (nombre, documento, correo, horario y condiciones de pago)</td><td data-t="Plazo">Hasta que tu empleador elimine tu historial o su empresa, para que sus reportes sigan completos.</td></tr>
+      <tr><td data-t="Dato">Datos guardados en el teléfono</td><td data-t="Plazo">Se borran al cerrar sesión, salvo que quede una marca sin enviar, o al desinstalar la app.</td></tr>
+    </table></div>
+    <p>En Perú, el Decreto Supremo 004-2006-TR obliga al empleador a conservar el registro de asistencia. El detalle de lo que se borra está en <a href="eliminar-cuenta.html">Cómo eliminar tu cuenta</a>.</p>
   </section>
 
   <section>
-    <h2>7. Tus derechos y cómo eliminar tu cuenta</h2>
-    <p>Puedes acceder, rectificar, cancelar u oponerte al tratamiento de tus datos (derechos ARCO). Puedes editar tu perfil en la app y eliminar tu cuenta desde <strong>Ajustes → Eliminar mi cuenta</strong>, o seguir las instrucciones de <a href="eliminar-cuenta.html">esta página</a>. También puedes escribir a <a href="mailto:abel.reynago@gmail.com">abel.reynago@gmail.com</a>; respondemos en un plazo máximo de 15 días hábiles.</p>
+    <h2>7. Tus derechos y cómo ejercerlos</h2>
+    <p>Estés donde estés, puedes pedir gratis:</p>
+    <ul>
+      <li><strong>Acceso</strong> a tus datos y una copia de ellos, también en un formato que puedas llevar a otro servicio.</li>
+      <li><strong>Corrección</strong> de datos inexactos y <strong>eliminación</strong> de los que ya no sean necesarios.</li>
+      <li><strong>Oposición</strong> o <strong>limitación</strong> del tratamiento.</li>
+      <li><strong>Retirar tu consentimiento</strong> en cualquier momento.</li>
+      <li><strong>Revisión por una persona.</strong> La app calcula automáticamente horas, tardanzas y montos, pero las decisiones sobre tu trabajo las toma tu empleador. Puedes pedirle que revise cualquier resultado.</li>
+    </ul>
+    <p><strong>Cómo hacerlo:</strong> edita tu perfil en la app, usa <strong>Ajustes → Eliminar mi cuenta</strong> o escribe a <a href="mailto:abel.reynago@gmail.com">abel.reynago@gmail.com</a>. Respondemos en un máximo de 15 días hábiles, o antes si tu ley fija un plazo menor. Podemos pedirte que escribas desde el correo de tu cuenta para confirmar tu identidad. Si la solicitud trata de datos laborales, la atenderemos junto con tu empleador. No te trataremos peor por ejercer tus derechos.</p>
   </section>
 
   <section>
-    <h2>8. Menores de edad</h2>
-    <p>Marcaya está dirigida a empresas y trabajadores mayores de 18 años. No recogemos datos de menores a sabiendas.</p>
+    <h2>8. Información según tu país</h2>
+    <h3>Perú</h3>
+    <p>Tienes los derechos de acceso, rectificación, cancelación y oposición de la Ley N.º 29733. Puedes reclamar ante la Autoridad Nacional de Protección de Datos Personales.</p>
+    <h3>Unión Europea, Espacio Económico Europeo, Reino Unido y Suiza</h3>
+    <p>Se aplican el RGPD, el RGPD del Reino Unido o la ley suiza de protección de datos. Las bases legales están en la sección 2; la huella facial es una categoría especial de datos (artículo 9 del RGPD). Puedes reclamar ante la autoridad de protección de datos de tu país; en el Reino Unido, la ICO, y en Suiza, el PFPDT.</p>
+    <h3>Brasil</h3>
+    <p>Tienes los derechos del artículo 18 de la LGPD, entre ellos confirmar si tratamos tus datos y saber con quién se comparten. Puedes reclamar ante la ANPD.</p>
+    <h3>Estados Unidos</h3>
+    <p>Según tu estado, puedes tener derecho a conocer, corregir y eliminar tus datos, y a no sufrir represalias por pedirlo. No vendemos ni compartimos datos personales para publicidad. Algunos estados, como Illinois, exigen al empleador un aviso y una autorización por escrito antes de usar datos biométricos: es obligación de tu empleador obtenerla.</p>
+    <h3>Otros países</h3>
+    <p>Puedes ejercer los derechos de la sección 7 y los que te reconozca tu ley local, y reclamar ante la autoridad de protección de datos de tu país.</p>
   </section>
 
   <section>
-    <h2>9. Cambios a esta política</h2>
-    <p>Si cambiamos esta política, publicaremos la nueva versión en esta página con su fecha de vigencia y lo avisaremos dentro de la app cuando el cambio sea importante.</p>
+    <h2>9. Seguridad</h2>
+    <ul>
+      <li>La comunicación con los servidores viaja cifrada y Google cifra los datos almacenados.</li>
+      <li>Las reglas de acceso del servidor limitan a cada usuario a lo que le corresponde. Un trabajador no puede editar ni borrar sus marcas.</li>
+      <li>Los datos de sesión en el teléfono se cifran con Android Keystore.</li>
+    </ul>
+    <p>Ningún sistema es totalmente seguro. Si ocurre un incidente que afecte a tus datos, avisaremos a los empleadores, a las autoridades y a las personas afectadas cuando la ley lo exija y en los plazos que fije.</p>
+  </section>
+
+  <section>
+    <h2>10. Menores de edad</h2>
+    <p>Marcaya está dirigida a empresas y a trabajadores mayores de 18 años. No recogemos datos de menores a sabiendas; si detectas un caso, escríbenos y los eliminaremos.</p>
+  </section>
+
+  <section>
+    <h2>11. Cambios e idiomas</h2>
+    <p>Si cambiamos esta política, publicaremos la nueva versión en esta página con su fecha y lo avisaremos dentro de la app cuando el cambio sea importante. Esta política está disponible en español y en <a href="privacy.html">inglés</a>.</p>
   </section>
 </main>
 <footer>© 2026 Juan Abel Reyna Gonzales · Marcaya · <a href="terminos.html">Términos del Servicio</a></footer>
